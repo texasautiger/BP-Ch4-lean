@@ -27,8 +27,8 @@ It builds on [`timescales-lean/TimeScales`](https://github.com/timescales-lean/T
 | `BPCh4/Eigenvalue/Picone.lean` | §4.5 | Picone identities (4.101, 4.102) |
 | `BPCh4/Eigenvalue/Oscillation.lean` | §4.5 | Oscillation, comparison, Rayleigh (4.103–4.108) |
 
-**Status:** every statement is written in Lean. §4.1–4.4 are fully proved; §4.5 proofs are in
-progress (`sorry`).
+**Status:** every statement is written in Lean. §4.1–4.4 are fully proved. In §4.5,
+Theorems 4.95–4.102 are proved; Theorems 4.103–4.108 are still `sorry`.
 Departures from the printed text are listed in [`FORMALIZATION_NOTES.md`](FORMALIZATION_NOTES.md).
 
 ## Build

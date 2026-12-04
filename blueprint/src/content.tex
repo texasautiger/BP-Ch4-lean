@@ -323,21 +323,30 @@ $\alpha x(\rho(a)) + \beta x^\ddelta(\rho(a)) = 0$, $\gamma x(b) + \delta x^\dde
   BPCh4.SLProblem.charFun_atBot}
 \uses{def:sl, thm:4_30, def:genzero}
 Characterization by $A(\lambda) = 0$, simplicity, orthogonality, monotonicity in $\lambda$, and
-the behavior as $\lambda \to -\infty$.
+the behavior as $\lambda \to -\infty$ (Theorem 4.100 with the exception
+$\beta = \alpha\mu(\rho(a))$, $\delta = 0$, $\sigma(a) = b$, where $A \equiv \mu(a)$).
 \end{theorem}
 \begin{proof}
-Green's theorem; continuous and differentiable dependence on $\lambda$.
+\leanok
+Green's theorem; continuous and differentiable dependence on $\lambda$ (variation of constants).
+Lemma 4.97 by induction along $[a, b]$ for the count of generalized zeros in $(a, s]$.
+Theorem 4.100 directly from a starting point where $x(\cdot, \nu) \ge 0$, $x^\ddelta(\cdot, \nu)
+\ge 0$ for all sufficiently negative $\nu$; Lemma 4.99 (vi) follows.
 \end{proof}
 
 \begin{theorem}[Picone identities, Theorems 4.101, 4.102]
 \label{thm:4_101}
-\lean{BPCh4.SLProblem.picone, BPCh4.SLProblem.extended_picone}
+\lean{BPCh4.SLProblem.picone, BPCh4.SLProblem.extended_picone,
+  BPCh4.SLProblem.extended_picone_le}
 \uses{def:sl, thm:4_30}
 $[y x^\dagger W(y, x)]^\ddelta = -y^\sigma\{L(y) + \lambda y^\sigma\} - (xx^\sigma)^\dagger W^2(y, x)$
 and its integrated, extended form.
 \end{theorem}
 \begin{proof}
-Lagrange identity; L'Hôpital's rule at right-dense common zeros.
+\leanok
+Lagrange identity; L'Hôpital's rule at right-dense common zeros (a bound for $y/x$ near a
+simple zero of $x$). The extended identity integrates Picone's identity and expands
+$\langle L(X) + \lambda X^\sigma, X^\sigma\rangle$ with Green's theorem and orthonormality.
 \end{proof}
 
 \begin{theorem}[Theorems 4.103--4.108]
