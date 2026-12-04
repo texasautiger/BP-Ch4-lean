@@ -1,0 +1,20 @@
+name = "BPCh4"
+version = "0.1.0"
+keywords = ["math", "time-scales", "dynamic-equations", "sturm-liouville", "green-function"]
+defaultTargets = ["BPCh4"]
+
+[leanOptions]
+pp.unicode.fun = true # pretty-prints `fun a ↦ b`
+relaxedAutoImplicit = false
+weak.linter.mathlibStandardSet = true
+maxSynthPendingDepth = 3
+
+# Bohner & Peterson Chapters 1–2 are formalized in TimeScales, Chapter 3 in BP-Ch3-lean.
+# Chapter 4 builds on both (the Leibniz rule, Theorem 1.117, is in BPCh3).
+[[require]]
+name = "BPCh3"
+git = "https://github.com/texasautiger/BP-Ch3-lean.git"
+rev = "557b1a853c9e2218aa4f3a477a93e4bfc8b659ff"
+
+[[lean_lib]]
+name = "BPCh4"
