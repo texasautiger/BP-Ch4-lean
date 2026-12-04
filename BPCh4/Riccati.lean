@@ -131,14 +131,13 @@ theorem ne_zero_of_no_genZero {p x : ℝ → ℝ} (hz : ∀ t ∈ T, ¬HasGenZer
   fun h ↦ hz t ht (Or.inl h)
 
 /-- The quotient rule for the Riccati substitution. -/
-theorem hasDeltaDerivAt_riccatiSubst {p x : ℝ → ℝ} (hx : IsInD T p x)
-    (hx0 : ∀ t ∈ T, x t ≠ 0) {t : ℝ} (ht : t ∈ kappa2 T) :
+theorem hasDeltaDerivAt_riccatiSubst {p x : ℝ → ℝ} (hx : IsInD T p x) {t : ℝ}
+    (ht : t ∈ kappa2 T) (hx0 : x t ≠ 0) (hxσ : x (T.σ t) ≠ 0) :
     T.HasDeltaDerivAt (riccatiSubst T p x)
       ((T.deltaDeriv (quasiDeriv T p x) t * x t - quasiDeriv T p x t * T.deltaDeriv x t) /
         (x t * x (T.σ t))) t := by
-  have htT := T.kappa_subset ht.1
-  exact (hx.3 t ht).hasDeltaDerivAt.div (hx.1 t ht.1).hasDeltaDerivAt htT (hx0 t htT)
-    (hx0 _ (T.sigma_mem htT))
+  exact (hx.3 t ht).hasDeltaDerivAt.div (hx.1 t ht.1).hasDeltaDerivAt (T.kappa_subset ht.1) hx0
+    hxσ
 
 /-- **Theorem 4.43.** If `x ∈ 𝔻` has no generalized zeros in `T` and `z = p x^Δ / x`, then
 `Lx = x^σ Rz` on `T^{κ²}`. -/
@@ -149,11 +148,28 @@ theorem L_eq_sigma_mul_riccati {p q x : ℝ → ℝ} (hyp : SelfAdjointHyp T p q
   have hx0 := ne_zero_of_no_genZero hz htT
   have hxσ := ne_zero_of_no_genZero hz (T.sigma_mem htT)
   have hp := hyp.ne_zero t htT
-  rw [riccati, (hasDeltaDerivAt_riccatiSubst hx (fun s hs ↦ ne_zero_of_no_genZero hz hs)
-    ht).deltaDeriv_eq ht.1, p_add_mu_mul_riccatiSubst htT (hx.1 t ht.1) hx0, L]
+  rw [riccati, (hasDeltaDerivAt_riccatiSubst hx ht hx0 hxσ).deltaDeriv_eq ht.1,
+    p_add_mu_mul_riccatiSubst htT (hx.1 t ht.1) hx0, L]
   simp only [riccatiSubst, quasiDeriv]
   field_simp
   ring
+
+/-- The Riccati equation at a single point: if `x` solves (4.1) and `x(t), x(σ(t)) ≠ 0`, then
+`z = p x^Δ / x` satisfies `z^Δ(t) = -q(t) - z²(t) / (p(t) + μ(t) z(t))`. -/
+theorem hasDeltaDerivAt_riccatiSubst_of_isSolution {p q x : ℝ → ℝ} (hyp : SelfAdjointHyp T p q)
+    (hx : IsSolution T p q 0 x) {t : ℝ} (ht : t ∈ kappa2 T) (hx0 : x t ≠ 0)
+    (hxσ : x (T.σ t) ≠ 0) :
+    T.HasDeltaDerivAt (riccatiSubst T p x)
+      (-q t - riccatiSubst T p x t ^ 2 / (p t + T.μ t * riccatiSubst T p x t)) t := by
+  have htT := T.kappa_subset ht.1
+  have hp := hyp.ne_zero t htT
+  have hL : T.deltaDeriv (quasiDeriv T p x) t + q t * x (T.σ t) = 0 := hx.2 t ht
+  convert hasDeltaDerivAt_riccatiSubst hx.1 ht hx0 hxσ using 1
+  rw [p_add_mu_mul_riccatiSubst htT (hx.1.1 t ht.1) hx0]
+  have hd : T.deltaDeriv (quasiDeriv T p x) t = -(q t * x (T.σ t)) := by linarith
+  rw [hd]
+  simp only [riccatiSubst, quasiDeriv]
+  field_simp
 
 /-- **Theorem 4.36.** If a solution `x` of (4.1) has no generalized zeros on `T`, then
 `z = p x^Δ / x` solves the Riccati equation (4.18). -/
@@ -164,16 +180,8 @@ theorem riccati_of_no_genZero {p q x : ℝ → ℝ} (hyp : SelfAdjointHyp T p q)
   refine ⟨hx.1.2.div (hx.1.continuousOn.mono T.kappa_subset)
     (fun t ht ↦ hx0 t (T.kappa_subset ht)), fun t ht ↦ ?_⟩
   have htT := T.kappa_subset ht.1
-  have hxσ := hx0 _ (T.sigma_mem htT)
-  have hp := hyp.ne_zero t htT
-  have hL : T.deltaDeriv (quasiDeriv T p x) t + q t * x (T.σ t) = 0 := hx.2 t ht
-  convert hasDeltaDerivAt_riccatiSubst hx.1 hx0 ht using 1
-  rw [p_add_mu_mul_riccatiSubst htT (hx.1.1 t ht.1) (hx0 t htT)]
-  have hd : T.deltaDeriv (quasiDeriv T p x) t = -(q t * x (T.σ t)) := by linarith
-  rw [hd]
-  simp only [riccatiSubst, quasiDeriv]
-  have := hx0 t htT
-  field_simp
+  exact hasDeltaDerivAt_riccatiSubst_of_isSolution hyp hx ht (hx0 t htT)
+    (hx0 _ (T.sigma_mem htT))
 
 /-- **Theorem 4.36**, (4.19): if moreover `p > 0`, then `p + μz > 0` on `T^κ`. -/
 theorem p_add_mu_mul_pos_of_no_genZero {p q x : ℝ → ℝ} (_hyp : SelfAdjointHyp T p q)
