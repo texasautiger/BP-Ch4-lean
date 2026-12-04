@@ -27,10 +27,23 @@ printed page.
    required on `T^{κ²}`.
 
 4. **Theorem 4.5** (`BPCh4.exists_isSolution`, `BPCh4.IsSolution.eq_of_initial`). The book
-   cites Corollary 7.12 / Theorem 8.20; it is proved here directly (uniqueness by a Gronwall
-   estimate, forward existence by Picard iteration, backward existence by linear algebra from
-   forward existence and uniqueness). The initial point is taken in `T^κ` (the book: `T`), as in
+   cites Corollary 7.12 / Theorem 8.20; it is proved here directly for the system
+   `x^Δ = y/p`, `y^Δ = -q x - (qμ/p) y + f` with `y = p x^Δ` (uniqueness by local estimates and
+   induction on `T`, forward existence by Picard iteration in the norm `sup |X(t)|/e_{2K}(t, a)`,
+   backward existence from forward existence and uniqueness by linear algebra; see
+   `BPCh4/Picard.lean`). The system matrix satisfies `det(I + μA) = 1`, which gives backward
+   uniqueness. See also item 28. The initial point is taken in `T^κ` (the book: `T`), as in
    Chapter 3: at a left-scattered maximum `x^Δ(t₀)` is not determined by `x`.
+
+28. **`1/p` must be rd-continuous** (found while proving Theorem 4.5). The book assumes only
+    `p ∈ C_rd` and `p(t) ≠ 0`. At a left-dense, right-scattered point `p` may jump, and its left
+    limit may be `0`; then Theorem 4.5 fails. Example: `T = [-1, 0] ∪ {1}`, `p(t) = -t` for
+    `t < 0`, `p(0) = 1`, `q = 0`. Every solution of `(p x^Δ)^Δ = 0` on `[-1, 0)` has
+    `p x^Δ = c`, so `x(t) = -c log|t| + d`, which is unbounded near `0` unless `c = 0`; the
+    initial value problem with `x^Δ(-1/2) ≠ 0` has no solution. Corollary 7.12, which the book
+    cites, needs the coefficient matrix (which contains `1/p`) to be rd-continuous. We add
+    `1/p ∈ C_rd` to the standing hypotheses (`BPCh4.SelfAdjointHyp.rdContinuous_inv_p`); it
+    holds whenever `p` is continuous, or bounded away from `0`.
 
 ## §4.1
 

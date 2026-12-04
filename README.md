@@ -11,6 +11,7 @@ It builds on [`timescales-lean/TimeScales`](https://github.com/timescales-lean/T
 | File | Book | Contents |
 | --- | --- | --- |
 | `BPCh4/Basic.lean` | §4.1 | `𝔻`, `Lx = (p x^Δ)^Δ + q x^σ`, solutions, Exercise 4.1 |
+| `BPCh4/Picard.lean` | §4.1 | Auxiliary: the first order system for `(x, p x^Δ)`, Picard iteration |
 | `BPCh4/Existence.lean` | §4.1 | Theorem 4.5 (existence and uniqueness for IVPs) |
 | `BPCh4/SelfAdjointForm.lean` | §4.1 | Theorems 4.12, 4.17 |
 | `BPCh4/Prufer.lean` | §4.1 | Prüfer transformation, Theorem 4.19 |
