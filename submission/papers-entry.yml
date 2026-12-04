@@ -5,8 +5,8 @@
     authors:
       - "Martin Bohner"
       - "Allan Peterson"
-    venue: "Dynamic Equations on Time Scales: An Introduction with Applications, Birkhäuser, Boston, Chapter 4"
-    year: 2001
+    venue: "Dynamic Equations on Time Scales: An Introduction with Applications, Birkhäuser, Boston, 2001, Chapter 4"
+    year: 2026
     status: in-review
     paper_url: "https://link.springer.com/book/10.1007/978-1-4612-0201-1"
     repo_url: "https://github.com/texasautiger/BP-Ch4-lean"
