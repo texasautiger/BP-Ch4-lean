@@ -191,13 +191,51 @@ printed page.
     `β - αμ(ρ(a)) > 0` if nonzero, `α = -1` otherwise; `δ > 0` if nonzero, `γ = 1` otherwise
     (`BPCh4.SLProblem`).
 
-24. **(4.55)** is lost; from its use it makes `x(t, λ)` differentiable in `λ`. This is proved
-    (`BPCh4.SLProblem.hasDerivAt_sol`).
+24. **(4.55)** is lost; from its use it makes `x(t, λ)` differentiable in `λ`. It is not needed
+    as an assumption: differentiability in `λ` is proved from variation of constants and a
+    Lipschitz bound (`BPCh4.SLProblem.sol_lipschitz`, `BPCh4.SLProblem.hasDerivAt_sol`).
 
-25. **`n(λ)`** counts generalized zeros in `(ρ(a), b)` (the book: "`(a, b)`"), as Example 4.110
-    shows (`BPCh4.SLProblem.zeroCount`).
+25. **`n(λ)`** counts generalized zeros in the open interval `(a, b)`, as the book says: zeros
+    `t` with `a < t < b`, and sign changes between `ρ(t)` and `t` with `a < t ≤ b`
+    (`BPCh4.SLProblem.zeroCount`). (An earlier version used `(ρ(a), b)`, following Example 4.110's
+    "`(0, N)`". That reading is right only when `β ≥ 0` and `β ≠ αμ(ρ(a))`: for `β < 0` the sign
+    change between `ρ(a)` and `a` is there for every `λ`, and when `β = αμ(ρ(a))` we have
+    `x(a, λ) = 0` for every `λ`. Theorems 4.100 and 4.103 need `(a, b)`.)
+
+33. **Theorem 4.100 has an exception.** If `β = αμ(ρ(a))`, `δ = 0` and `σ(a) = b`, then
+    `A(λ) = x(b, λ) = μ(a) > 0` for every `λ`, so `A(λ) → ∞` fails (e.g. `T = ℤ`, `a = 1`,
+    `b = 2`, `α = β = -1`). `BPCh4.SLProblem.charFun_atBot` assumes we are not in this case and
+    `BPCh4.SLProblem.charFun_eq_mu` covers it; `charFun_pos_atBot` (`A(λ) > 0` for `λ` near `-∞`)
+    holds in all cases.
+
+34. **Lemma 4.99 (vi).** The book's proof takes `κ = min x²(·, λ*)` on a set where it can be
+    `0` (e.g. when `β = 0`). Theorem 4.100 is proved directly instead: for all sufficiently
+    negative `ν` there is a point `t₂` with `x(·, ν) ≥ 0`, `x^Δ(·, ν) ≥ 0` from `t₂` on and no
+    generalized zeros in `(a, t₂]` (cases: the exceptional case, `ρ(a) < a`, `a` right-dense with
+    `α ≤ 0`, and `a` right-dense with `α > 0`); then Lemma 4.99 (iv) gives the growth. Lemma
+    4.99 (vi) follows from Theorem 4.100.
+
+35. **Lemma 4.97** (Exercise 4.98) is proved by induction along `[a, b]`: for every `s`, and all
+    `ν` near `λ`, `x(·, ν)` has at most as many generalized zeros in `(a, s]` (a zero at `s`
+    counted) as `x(·, λ)`, and one fewer if `x(s, λ) = 0` and `x(·, ν)` has not yet crossed zero
+    at `s`. The tools are uniform convergence of `x(·, ν)` and `x^Δ(·, ν)` on `[ρ(a), b]`
+    and strict monotonicity near zeros.
+
+36. **(4.54) gives `σ(ρ(a)) = a`**, used throughout (`BPCh4.SLProblem.sigma_rho_a`).
 
 26. **Theorem 4.102**: the boundary term `𝒯 = X x† W(X, x) + W(x̂, y)` was rebuilt from the proof.
+    The integrand `(x x^σ)† W²(X, x)` jumps where `x` vanishes, and the book does not say why it
+    can be integrated. `BPCh4.SLProblem.extended_picone` assumes it agrees with an rd-continuous
+    function on `[ρ(a), b)`. `BPCh4.SLProblem.extended_picone_le` needs no such assumption: if
+    `W(X, x) = 0` at the nodes of `x` (the points `t` with `x(t) x(σ(t)) < 0`), the integrand
+    is `≥ 0` and the identity becomes `-⟨L(y) + λy^σ, y^σ⟩ ≥ ∑ β_ν² (λ - ρ_ν) + 𝒯(b) - 𝒯(ρ(a))`.
+    This is all that the proofs of Theorems 4.103–4.108 use (they choose `β_ν` so that
+    `W(X, x) = 0` at the nodes).
+
+37. **Theorem 4.101** is stated at `t ∈ T^{κ²}` (the book: `t ∈ [ρ(a), ρ(b)]`). This contains
+    `[ρ(a), b)`, which is all that Theorem 4.102 uses. At `t = b = ρ(b)` the second
+    derivatives need not exist. The book's L'Hôpital step at a right-dense common zero
+    writes `W(y, x)(t)` where `W(y, x)^Δ(t)` is meant; both are `0` there.
 
 27. **Eigenvalue numbering.** `λ_{k+1}` is "the eigenvalue with exactly `k` eigenvalues below it"
     (`BPCh4.SLProblem.IsKthEigenvalue`); Theorem 4.103 is stated as

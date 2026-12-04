@@ -22,7 +22,7 @@ We consider the eigenvalue problem (4.51)
 * `BPCh4.SLProblem.sol P λ`: the solution `x(·, λ)` of `L(x) + λx^σ = 0`,
   `x(ρ(a)) = β`, `x^Δ(ρ(a)) = -α`; `BPCh4.SLProblem.charFun P λ = A(λ) = R_b(x(·, λ))`.
 * `BPCh4.SLProblem.zeroCount P λ = n(λ)`: the number of generalized zeros of `x(·, λ)` in the
-  open interval `(ρ(a), b)`.
+  open interval `(a, b)`.
 * `BPCh4.SLProblem.dirichlet P`: the problem (4.52) (`R_b(x) = x(b)`).
 
 ## Main statements
@@ -33,7 +33,8 @@ We consider the eigenvalue problem (4.51)
   isolated).
 * `BPCh4.SLProblem.zeroCount_limsup` (Lemma 4.97).
 * `BPCh4.SLProblem.lemma_4_99_i` … `BPCh4.SLProblem.lemma_4_99_vi` (Lemma 4.99).
-* `BPCh4.SLProblem.zeroCount_atBot`, `BPCh4.SLProblem.charFun_atBot` (Theorem 4.100).
+* `BPCh4.SLProblem.zeroCount_atBot`, `BPCh4.SLProblem.charFun_atBot` (Theorem 4.100), with the
+  exceptional case `BPCh4.SLProblem.charFun_eq_mu`.
 
 ## Implementation notes
 
@@ -43,10 +44,12 @@ We consider the eigenvalue problem (4.51)
   `β = αμ(ρ(a))`, `δ > 0` if `δ ≠ 0`, `γ = 1` if `δ = 0`.
 * Assumption (4.55) is lost. From its use in Theorem 4.96 it makes `x(t, λ)` and `x^Δ(t, λ)`
   differentiable in `λ`. Here this is a theorem (`hasDerivAt_sol`), not an assumption.
-* The book writes `n(λ)` as the number of generalized zeros "in the open interval `(a, b)`";
-  Example 4.110 (`T = ℤ`, `a = 1`, `b = N`: zeros and sign changes in `(0, N)`) shows that
-  `(ρ(a), b)` is meant. A generalized zero lies in `(ρ(a), b)` if it is a zero `t` with
-  `ρ(a) < t < b`, or a sign change between `ρ(t)` and `t` with `a ≤ t ≤ b`.
+* `n(λ)` counts the generalized zeros in the open interval `(a, b)`, as the book says: zeros `t`
+  with `a < t < b`, and sign changes between `ρ(t)` and `t` with `a < t ≤ b`. (A sign change
+  between `ρ(a)` and `a` does not depend on `λ`, since `x(a, λ) = β - αμ(ρ(a))`.)
+* Theorem 4.100 fails as printed when `β = αμ(ρ(a))`, `δ = 0` and `σ(a) = b`: then
+  `A(λ) = μ(a) > 0` for all `λ` (`BPCh4.SLProblem.charFun_eq_mu`); `charFun_atBot` excludes this
+  case. Lemma 4.99 (vi) is derived from Theorem 4.100, whose proof here does not use it.
 * Counts are in `ℕ∞` (`Set.encard`).
 * The equation is required on all of `T` (solutions of the initial value problem are global by
   Theorem 4.5); only its restriction to `[ρ(a), ρ(b)]` enters the problem.
@@ -526,8 +529,10 @@ theorem hasDerivAt_sol (lam : ℝ) {t : ℝ} (ht : t ∈ T) (hat : T.ρ P.a ≤ 
   obtain ⟨Iv, hIv⟩ : ∃ Iv : ℝ → ℝ,
       Iv = fun ν ↦ T.deltaIntegral (fun s ↦ v (T.σ s) * P.sol ν (T.σ s)) (T.ρ P.a) t :=
     ⟨_, rfl⟩
-  have cu : ContinuousAt Iu lam := hIu ▸ P.integral_sol_continuousAt lam hu.1.continuousOn ht hat htb
-  have cv : ContinuousAt Iv lam := hIv ▸ P.integral_sol_continuousAt lam hv.1.continuousOn ht hat htb
+  have cu : ContinuousAt Iu lam :=
+    hIu ▸ P.integral_sol_continuousAt lam hu.1.continuousOn ht hat htb
+  have cv : ContinuousAt Iv lam :=
+    hIv ▸ P.integral_sol_continuousAt lam hv.1.continuousOn ht hat htb
   have hslope : ∀ (F : ℝ → ℝ) (p₁ p₂ : ℝ),
       (∀ ν, F ν - F lam = (lam - ν) * (p₁ * Iu ν - p₂ * Iv ν)) →
       HasDerivAt F (-(p₁ * Iu lam - p₂ * Iv lam)) lam := by
@@ -558,7 +563,8 @@ theorem hasDerivAt_sol (lam : ℝ) {t : ℝ} (ht : t ∈ T) (hat : T.ρ P.a ≤ 
       (fun s hs _ _ ↦ by
         rw [hx _ (T.sigma_mem hs)]
         ring),
-      T.deltaIntegral_sub ((isRdContinuous_const T _).mul ((isRdContinuous_sigma hu.1.continuousOn).mul
+      T.deltaIntegral_sub ((isRdContinuous_const T _).mul
+        ((isRdContinuous_sigma hu.1.continuousOn).mul
         (isRdContinuous_sigma (P.sol_continuousOn lam))))
         ((isRdContinuous_const T _).mul ((isRdContinuous_sigma hv.1.continuousOn).mul
         (isRdContinuous_sigma (P.sol_continuousOn lam)))) P.rho_a_mem ht,
@@ -778,7 +784,6 @@ theorem lemma_4_99_iii {lam : ℝ} (hlam : lam ≤ P.lambdaStar) {x : ℝ → �
     (hx : IsSolution T 1 (fun t ↦ P.q t + lam) 0 x) (hne : ∃ t ∈ T, x t ≠ 0) :
     StrictMonoOn (fun t ↦ x t * T.deltaDeriv x t) {t | t ∈ T ∧ T.ρ P.a ≤ t ∧ t ≤ P.b} := by
   rintro s ⟨hs, hrs, hsb⟩ t ⟨ht, hrt, htb⟩ hst
-  show x s * _ < x t * _
   refine lt_of_hasDeltaDerivAt_pos (f := fun t ↦ x t * T.deltaDeriv x t)
     (f' := fun u ↦ T.deltaDeriv x u * T.deltaDeriv x u +
       x (T.σ u) * -((P.q u + lam) * x (T.σ u))) hs ht hst (fun u hu hsu hut ↦ ?_)
@@ -966,7 +971,8 @@ theorem mono_of_start {u t : ℝ} (hu : u ∈ T) (ht : t ∈ T) (h2u : t₂ ≤ 
   constructor
   · have := le_of_hasDeltaDerivAt_nonpos (f := fun s ↦ -x s)
       (f' := fun s ↦ -T.deltaDeriv x s) hu ht hut
-      (fun s hs hus hst ↦ ⟨((hx.1.1 s (P.mem_kappa_of_le_b hs (hst.le.trans htb))).hasDeltaDerivAt).neg,
+      (fun s hs hus hst ↦ ⟨
+        ((hx.1.1 s (P.mem_kappa_of_le_b hs (hst.le.trans htb))).hasDeltaDerivAt).neg,
         by linarith [(hnn s hs (h2u.trans hus) (hst.le.trans htb)).2]⟩)
       (hx.1.continuousOn t ht).neg
     linarith
@@ -1241,7 +1247,8 @@ theorem exists_start_dense (hr : T.ρ P.a = P.a) (hσa : T.σ P.a = P.a) (hβ : 
       (fun u hu hau huτ ↦ by
         have hu2 := P.mem_kappa2_of_lt_b hu (huτ.trans hτb)
         refine ⟨((hasDeltaDerivAt_const T _ u).add (((hasDeltaDerivAt_id T u).sub
-          (hasDeltaDerivAt_const T _ u)).const_mul _)).sub (P.hasDeltaDerivAt_deltaDeriv hx hu2), ?_⟩
+          (hasDeltaDerivAt_const T _ u)).const_mul _)).sub
+          (P.hasDeltaDerivAt_deltaDeriv hx hu2), ?_⟩
         have hστ := T.sigma_le_of_lt hτT huτ
         have hk := key ν hν _ (T.sigma_mem hu) (hau.trans (T.le_sigma u)) hστ
         have hlin : P.β / 2 ≤ x (T.σ u) := by
@@ -1375,7 +1382,8 @@ theorem lemma_4_99_vi {lam : ℝ} (_hlam : lam ≤ P.lambdaStar) (_h : P.zeroCou
 
 theorem tendsto_lin {C : ℝ} (hC : 0 < C) :
     Tendsto (fun ν ↦ (1 + P.lambdaStar - ν) * C) atBot atTop := by
-  have h := (tendsto_atTop_add_const_left _ (1 + P.lambdaStar) tendsto_neg_atBot_atTop).atTop_mul_const
+  have h := (tendsto_atTop_add_const_left _ (1 + P.lambdaStar)
+    tendsto_neg_atBot_atTop).atTop_mul_const
     hC
   simpa [sub_eq_add_neg] using h
 
@@ -1600,7 +1608,8 @@ theorem mul_lt_of_deriv {y : ℝ → ℝ} (hy : IsInD T 1 y) {d u w : ℝ} (hu :
     (hd : ∀ s ∈ T, u ≤ s → s < w → 0 < T.deltaDeriv y s * d) : y u * d < y w * d := by
   have := lt_of_hasDeltaDerivAt_pos (f := fun s ↦ d * y s)
     (f' := fun s ↦ d * T.deltaDeriv y s) hu hw huw
-    (fun s hs h1 h2 ↦ ⟨((hy.1 s (P.mem_kappa_of_le_b hs (h2.le.trans hwb))).hasDeltaDerivAt).const_mul d,
+    (fun s hs h1 h2 ↦ ⟨
+      ((hy.1 s (P.mem_kappa_of_le_b hs (h2.le.trans hwb))).hasDeltaDerivAt).const_mul d,
       by rw [mul_comm]; exact hd s hs h1 h2⟩)
     (continuousWithinAt_const.mul (hy.continuousOn w hw))
   simpa only [mul_comm d] using this

@@ -91,7 +91,7 @@ theorem finite_eigenvalues_le (l : ℝ) : {lam | P.IsEigenvalue lam ∧ lam ≤ 
   sorry
 
 /-- **Theorem 4.106** (oscillation theorem). An eigenfunction for `λ_{k+1}` has exactly `k`
-generalized zeros in the open interval `(ρ(a), b)`. -/
+generalized zeros in the open interval `(a, b)`. -/
 theorem oscillation {k : ℕ} {lam : ℝ} (hk : P.IsKthEigenvalue k lam) {x : ℝ → ℝ}
     (hx : P.IsEigenfunction lam x) : (P.genZeros x).encard = k := by
   sorry
