@@ -102,6 +102,9 @@ import BPCh4
 #print axioms BPCh4.SLProblem.extended_picone
 #print axioms BPCh4.SLProblem.zeroCount_eq
 #print axioms BPCh4.SLProblem.dirichlet_le_rayleigh
+#print axioms BPCh4.SLProblem.encard_dirichlet
+#print axioms BPCh4.SLProblem.encard_robin
+#print axioms BPCh4.SLProblem.encard_robin_top
 #print axioms BPCh4.SLProblem.encard_eigenvalues
 #print axioms BPCh4.SLProblem.finite_eigenvalues_le
 #print axioms BPCh4.SLProblem.oscillation
