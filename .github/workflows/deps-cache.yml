@@ -13,6 +13,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h .
       - uses: leanprover/lean-action@v1
         with:
           build: false
@@ -25,9 +29,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          tar -cf - .lake/packages/*/.lake/build | zstd -T0 -12 -o deps.tar.zst
-          ls -la deps.tar.zst
-          split -b 1900m -d deps.tar.zst deps.tar.zst.part-
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          docker system prune -af >/dev/null 2>&1 || true
+          df -h .
+          du -sh .lake/packages/*/.lake/build
+          tar -cf - .lake/packages/*/.lake/build | zstd -T0 -10 | split -b 1900m -d - deps.tar.zst.part-
+          ls -la deps.tar.zst.part-*
           rev=$(git rev-parse --short HEAD)
           gh release delete deps-cache --yes --cleanup-tag || true
           gh release create deps-cache --prerelease --title "Dependency build cache ($rev)" \
