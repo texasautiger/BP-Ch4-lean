@@ -4,6 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: John M. Davis
 -/
 import BPCh4.Eigenvalue.Oscillation
+import Mathlib.LinearAlgebra.Lagrange
+import Mathlib.Topology.Algebra.Polynomial
 
 /-!
 # The number of eigenvalues (Bohner & Peterson, Theorem 4.105)
@@ -229,6 +231,222 @@ theorem exists_test {ι : Type*} [Fintype ι] {k : ℕ} (G : ι → ℝ → ℝ)
     simp only [M, Matrix.of_apply] at this
     rw [← this]
     exact Finset.sum_congr rfl fun i _ ↦ by ring
+
+/-! ### Dirichlet eigenvalues from test functions -/
+
+theorem norm_sigma_pos {lam : ℝ} {x : ℝ → ℝ} (hx : P.IsEigenfunction lam x) :
+    0 < P.norm (fun t ↦ x (T.σ t)) := by
+  unfold norm inner
+  apply Real.sqrt_pos.2
+  simpa only [sq] using P.integral_sq_pos hx.1 hx.2.2.2
+
+/-- An eigenvalue has an eigenfunction with `‖x^σ‖ = 1`. -/
+theorem exists_normalized {lam : ℝ} (h : P.IsEigenvalue lam) :
+    ∃ x, P.IsEigenfunction lam x ∧ P.norm (fun t ↦ x (T.σ t)) = 1 := by
+  obtain ⟨x, hx⟩ := h
+  have hn := P.norm_sigma_pos hx
+  set n := P.norm (fun t ↦ x (T.σ t)) with hn_def
+  have hsol : IsSolution T 1 (fun t ↦ P.q t + lam) 0 (fun s ↦ n⁻¹ * x s) := by
+    convert hx.1.linear_comb hx.1 n⁻¹ 0 using 1
+    funext s; ring
+  have hΔ : ∀ t ∈ T.kappa, T.deltaDeriv (fun s ↦ n⁻¹ * x s) t = n⁻¹ * T.deltaDeriv x t :=
+    fun t ht ↦ by
+      rw [deltaDeriv_eq_comb hx.1.1 hx.1.1 ht (z := fun s ↦ n⁻¹ * x s) (c := n⁻¹) (d := 0)
+        (fun s _ ↦ by ring)]
+      ring
+  refine ⟨fun s ↦ n⁻¹ * x s, ⟨hsol, ?_, ?_, ?_⟩, ?_⟩
+  · have := hx.2.1
+    unfold Ra at this ⊢
+    rw [hΔ _ P.rho_a_mem_kappa]
+    linear_combination n⁻¹ * this
+  · have := hx.2.2.1
+    unfold Rb at this ⊢
+    rw [hΔ _ P.b_mem]
+    linear_combination n⁻¹ * this
+  · obtain ⟨t, ht, hxt⟩ := hx.2.2.2
+    exact ⟨t, ht, mul_ne_zero (inv_ne_zero hn.ne') hxt⟩
+  · have hge : 0 ≤ P.inner (fun t ↦ x (T.σ t)) (fun t ↦ x (T.σ t)) := by
+      unfold inner
+      exact deltaIntegral_nonneg_of_nonneg P.rho_a_lt_b.le fun t _ _ _ ↦ mul_self_nonneg _
+    have hn2 : P.inner (fun t ↦ x (T.σ t)) (fun t ↦ x (T.σ t)) = n ^ 2 := by
+      rw [hn_def, norm, Real.sq_sqrt hge]
+    have hi : P.inner (fun t ↦ n⁻¹ * x (T.σ t)) (fun t ↦ n⁻¹ * x (T.σ t)) =
+        (n⁻¹) ^ 2 * P.inner (fun t ↦ x (T.σ t)) (fun t ↦ x (T.σ t)) := by
+      unfold inner
+      rw [← T.deltaIntegral_const_mul]
+      congr 1
+      funext t; ring
+    change Real.sqrt (P.inner (fun t ↦ n⁻¹ * x (T.σ t)) (fun t ↦ n⁻¹ * x (T.σ t))) = 1
+    rw [hi, hn2, ← mul_pow, inv_mul_cancel₀ hn.ne', one_pow, Real.sqrt_one]
+
+/-- A `k`-th eigenvalue gives `k + 1` eigenvalues. -/
+theorem add_one_le_of_isKth {k : ℕ} {l : ℝ} (h : P.IsKthEigenvalue k l) :
+    (k : ℕ∞) + 1 ≤ {ν | P.IsEigenvalue ν}.encard := by
+  have hsub : {ν | P.IsEigenvalue ν ∧ ν < l} ∪ {l} ⊆ {ν | P.IsEigenvalue ν} := by
+    rintro ν (⟨hν, -⟩ | rfl)
+    · exact hν
+    · exact h.1
+  have := encard_le_encard hsub
+  rwa [encard_union_eq (by rw [disjoint_singleton_right]; exact fun h' ↦ lt_irrefl _ h'.2),
+    h.2, encard_singleton] at this
+
+/-- Test functions give Dirichlet eigenvalues: if the generators `G` of `exists_test` (for the
+condition `y(b) = 0`) number more than `k + 1`, then `λ*_{k+1}` exists. -/
+theorem exists_dirichlet_kth {ι : Type*} [Fintype ι] (G : ι → ℝ → ℝ)
+    (hG : ∀ i, IsInD T 1 (G i)) (hRa : ∀ i, P.Ra (G i) = 0)
+    (hind : ∀ c : ι → ℝ,
+      (∀ t ∈ T, T.ρ P.a ≤ t → t < P.b → ∑ i, c i * G i (T.σ t) = 0) → c = 0) :
+    ∀ k : ℕ, k + 1 < Fintype.card ι → ∃ l, P.dirichlet.IsKthEigenvalue k l := by
+  intro k
+  induction k using Nat.strong_induction_on with
+  | _ k ih =>
+  intro hk
+  choose ls hls using fun i : Fin k ↦ ih i i.2 (by omega)
+  choose xs hxs hnorm using fun i ↦ P.dirichlet.exists_normalized (hls i).1
+  obtain ⟨y, hy, hya, hyb, hy0, horth⟩ := P.exists_test G hG hRa 1 0
+    (fun c _ h2 ↦ hind c h2) xs (fun j ↦ (hxs j).1.1.continuousOn) hk
+  obtain ⟨l, hl, -⟩ := P.dirichlet_le_rayleigh hls hxs hnorm hy hya (by simpa using hyb) hy0
+    horth
+  exact ⟨l, hl⟩
+
+/-! ### The test functions -/
+
+/-- The points `t ∈ [ρ(a), b)` with `σ(t) < b` or `σ(t) = t`, at which `L(y)` is determined by
+the values of `y` on `[ρ(a), b]`. -/
+def Q : Set ℝ := {t | t ∈ T ∧ T.ρ P.a ≤ t ∧ t < P.b ∧ (T.σ t < P.b ∨ T.σ t = t)}
+
+omit P in
+theorem deltaDeriv_eq_zero_of_eq_zero {f : ℝ → ℝ} {f' t d : ℝ} (ht : t ∈ T) (hd : d ∈ T)
+    (htd : t < d) (hσd : T.σ t ≤ d) (hf : T.HasDeltaDerivAt f f' t)
+    (h0 : ∀ s ∈ T, t ≤ s → s ≤ d → f s = 0) : f' = 0 := by
+  rcases T.sigma_eq_self_or_isRightScattered ht with hσ | hrs
+  · exact eq_zero_of_hasDeltaDerivAt_of_eq_zero ht hd htd hσ hf h0
+  · have := hf.apply_sigma ht
+    rw [h0 _ (T.sigma_mem ht) (T.le_sigma t) hσd, h0 t ht le_rfl htd.le, zero_add,
+      smul_eq_mul] at this
+    exact (mul_eq_zero.1 this.symm).resolve_left hrs.mu_pos.ne'
+
+/-- If `y = 0` on `[ρ(a), b]`, then `L(y) = 0` on `Q`. -/
+theorem L_eq_zero_of_eq_zero {y : ℝ → ℝ} (hy : IsInD T 1 y)
+    (h0 : ∀ t ∈ T, T.ρ P.a ≤ t → t ≤ P.b → y t = 0) {p : ℝ} (hp : p ∈ P.Q) :
+    L T 1 P.q y p = 0 := by
+  obtain ⟨hpT, hap, hpb, hσ⟩ := hp
+  have hΔ : ∀ s ∈ T, T.ρ P.a ≤ s → s < P.b → quasiDeriv T 1 y s = 0 := by
+    intro s hs h1 h2
+    unfold quasiDeriv
+    rw [Pi.one_apply, one_mul]
+    exact deltaDeriv_eq_zero_of_eq_zero hs P.b_mem_T h2 (T.sigma_le_of_lt P.b_mem_T h2)
+      (hy.1 s (P.mem_kappa_of_le_b hs h2.le)).hasDeltaDerivAt
+      fun r hr h3 h4 ↦ h0 r hr (h1.trans h3) h4
+  have hpk := P.mem_kappa2_of_lt_b hpT hpb
+  obtain ⟨d, hdT, hpd, hσd, hdb⟩ : ∃ d ∈ T, p < d ∧ T.σ p ≤ d ∧ d < P.b := by
+    rcases T.sigma_eq_self_or_isRightScattered hpT with h | hrs
+    · obtain ⟨d, hdT, hpd, hdb⟩ := (T.isRightDense_iff hpT).1 ⟨hpT, h, P.b, P.b_mem_T, hpb⟩
+        (P.b - p) (by linarith)
+      exact ⟨d, hdT, hpd, h.le.trans hpd.le, by linarith⟩
+    · refine ⟨T.σ p, T.sigma_mem hpT, hrs.lt_sigma, le_rfl, ?_⟩
+      rcases hσ with hσ | hσ
+      · exact hσ
+      · exact absurd hσ hrs.lt_sigma.ne'
+  have hd : T.deltaDeriv (quasiDeriv T 1 y) p = 0 :=
+    deltaDeriv_eq_zero_of_eq_zero hpT hdT hpd hσd (hy.3 p hpk).hasDeltaDerivAt
+      fun s hs h1 h2 ↦ hΔ s hs (hap.trans h1) (h2.trans_lt hdb)
+  unfold L
+  rw [hd, h0 _ (T.sigma_mem hpT) (hap.trans (T.le_sigma p)) (T.sigma_le_of_lt P.b_mem_T hpb),
+    mul_zero, add_zero]
+
+theorem selfAdjointHyp_q : SelfAdjointHyp T 1 P.q := by simpa using P.selfAdjointHyp 0
+
+omit P in
+/-- The Lagrange basis polynomial of `s` at `p`, as a function. -/
+noncomputable def lagr (s : Finset ℝ) (p : ℝ) (t : ℝ) : ℝ := (Lagrange.basis s id p).eval t
+
+theorem lagr_spec (s : Finset ℝ) (p : ℝ) : ∃ Y, IsSolution T 1 P.q (lagr s p) Y ∧
+    Y (T.ρ P.a) = 0 ∧ T.deltaDeriv Y (T.ρ P.a) = 0 :=
+  exists_isSolution P.selfAdjointHyp_q (IsRdContinuous.of_continuous (Polynomial.continuous _))
+    P.rho_a_mem_kappa 0 0
+
+/-- The test function `Y_p`: `L(Y_p) = ℓ_p` (Lagrange basis of `s`) with zero initial values at
+`ρ(a)`. -/
+noncomputable def testY (s : Finset ℝ) (p : ℝ) : ℝ → ℝ := (P.lagr_spec s p).choose
+
+theorem testY_spec (s : Finset ℝ) (p : ℝ) : IsSolution T 1 P.q (lagr s p) (P.testY s p) ∧
+    P.testY s p (T.ρ P.a) = 0 ∧ T.deltaDeriv (P.testY s p) (T.ρ P.a) = 0 :=
+  (P.lagr_spec s p).choose_spec
+
+theorem Ra_testY (s : Finset ℝ) (p : ℝ) : P.Ra (P.testY s p) = 0 := by
+  unfold Ra; rw [(P.testY_spec s p).2.1, (P.testY_spec s p).2.2]; ring
+
+/-- The `Y_p`, `p ∈ s ⊆ Q`, are independent modulo functions with `y^σ = 0` on `[ρ(a), b)`. -/
+theorem testY_ind (s : Finset ℝ) (hs : ∀ p ∈ s, p ∈ P.Q) (c : s → ℝ)
+    (h : ∀ t ∈ T, T.ρ P.a ≤ t → t < P.b → ∑ i, c i * P.testY s i (T.σ t) = 0) : c = 0 := by
+  have hY := fun p ↦ P.testY_spec s p
+  obtain ⟨hyD, hL⟩ := P.isInD_sum Finset.univ (hY 0).1.1 (c := c)
+    (f := fun i : s ↦ P.testY s i) (fun i ↦ (hY i).1.1)
+  have hz := eq_zero_of_sigma_eq_zero hyD.continuousOn P.rho_a_mem h
+  have h0 : ∀ t ∈ T, T.ρ P.a ≤ t → t ≤ P.b → ∑ i, c i * P.testY s i t = 0 := by
+    intro t ht h1 h2
+    rcases h1.lt_or_eq with h1 | rfl
+    · exact hz t ht h1 h2
+    · exact Finset.sum_eq_zero fun i _ ↦ by rw [(hY i).2.1, mul_zero]
+  funext i
+  have hi := hs i i.2
+  have hLi := P.L_eq_zero_of_eq_zero hyD h0 hi
+  rw [hL i (P.mem_kappa2_of_lt_b hi.1 hi.2.2.1)] at hLi
+  rw [Pi.zero_apply, ← hLi, Finset.sum_eq_single i]
+  · have e := Lagrange.eval_basis_self (v := id) (Set.injOn_id _) i.2
+    rw [id] at e
+    rw [(hY i).1.2 i (P.mem_kappa2_of_lt_b hi.1 hi.2.2.1), lagr, e, mul_one]
+  · intro j _ hji
+    have e := Lagrange.eval_basis_of_ne (v := id) (fun h' ↦ hji (Subtype.ext h')) i.2
+    rw [id] at e
+    rw [(hY j).1.2 i (P.mem_kappa2_of_lt_b hi.1 hi.2.2.1), lagr, e, mul_zero]
+  · intro h'; exact absurd (Finset.mem_univ i) h'
+
+/-- The generators `y₀ = x(·, 0)` and `Y_p`, `p ∈ s`. -/
+noncomputable def gen (s : Finset ℝ) (i : Option s) : ℝ → ℝ :=
+  Option.elim i (P.sol 0) (fun p ↦ P.testY s p)
+
+theorem gen_isInD (s : Finset ℝ) (i : Option s) : IsInD T 1 (P.gen s i) := by
+  cases i
+  · exact (P.sol_isSolution 0).1
+  · exact (P.testY_spec s _).1.1
+
+theorem Ra_gen (s : Finset ℝ) (i : Option s) : P.Ra (P.gen s i) = 0 := by
+  cases i
+  · change P.α * P.sol 0 (T.ρ P.a) + P.β * T.deltaDeriv (P.sol 0) (T.ρ P.a) = 0
+    rw [P.sol_rho_a, P.deltaDeriv_sol_rho_a]; ring
+  · exact P.Ra_testY s _
+
+/-- If `β - αμ(ρ(a)) ≠ 0`, then `y₀` and the `Y_p` are independent modulo functions with
+`y^σ = 0` on `[ρ(a), b)`. -/
+theorem gen_ind (hd : P.β - P.α * T.μ (T.ρ P.a) ≠ 0) (s : Finset ℝ) (hs : ∀ p ∈ s, p ∈ P.Q)
+    (c : Option s → ℝ)
+    (h : ∀ t ∈ T, T.ρ P.a ≤ t → t < P.b → ∑ i, c i * P.gen s i (T.σ t) = 0) : c = 0 := by
+  have hyD := (P.isInD_sum Finset.univ (P.gen_isInD s none) (c := c) (P.gen_isInD s)).1
+  have hΔ := P.deltaDeriv_sum Finset.univ (P.gen_isInD s none) c (P.gen_isInD s)
+    P.rho_a_mem_kappa
+  have hσ := sol_sigma hyD P.rho_a_mem_kappa
+  have ha := h _ P.rho_a_mem le_rfl P.rho_a_lt_b
+  beta_reduce at hσ
+  rw [ha, hΔ] at hσ
+  have hval : ∀ i : s, P.gen s (some i) (T.ρ P.a) = 0 := fun i ↦ (P.testY_spec s i).2.1
+  have hder : ∀ i : s, T.deltaDeriv (P.gen s (some i)) (T.ρ P.a) = 0 :=
+    fun i ↦ (P.testY_spec s i).2.2
+  simp only [Fintype.sum_option, hval, hder, mul_zero, Finset.sum_const_zero, add_zero] at hσ
+  change 0 = c none * P.sol 0 (T.ρ P.a) + T.μ (T.ρ P.a) * (c none *
+    T.deltaDeriv (P.sol 0) (T.ρ P.a)) at hσ
+  rw [P.sol_rho_a, P.deltaDeriv_sol_rho_a] at hσ
+  have hc0 : c none = 0 := by
+    have : c none * (P.β - P.α * T.μ (T.ρ P.a)) = 0 := by linear_combination -hσ
+    exact (mul_eq_zero.1 this).resolve_right hd
+  have hsome := P.testY_ind s hs (fun i ↦ c (some i)) fun t ht h1 h2 ↦ by
+    have := h t ht h1 h2
+    rwa [Fintype.sum_option, hc0, zero_mul, zero_add] at this
+  funext i
+  cases i
+  · exact hc0
+  · exact congrFun hsome _
 
 end SLProblem
 
