@@ -120,6 +120,7 @@ theorem selfAdjointHyp (lam : ℝ) : SelfAdjointHyp T 1 (fun t ↦ P.q t + lam) 
   rdContinuous_p := isRdContinuous_const T 1
   rdContinuous_q := P.rdContinuous_q.add (isRdContinuous_const T lam)
   ne_zero _ _ := one_ne_zero
+  rdContinuous_inv_p := by simpa using isRdContinuous_const T (1 : ℝ)
 
 /-- The solution `x(·, λ)` of `L(x) + λx^σ = 0`, `x(ρ(a)) = β`, `x^Δ(ρ(a)) = -α`. -/
 noncomputable def sol (lam : ℝ) : ℝ → ℝ :=
