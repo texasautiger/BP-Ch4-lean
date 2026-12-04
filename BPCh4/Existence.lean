@@ -3,7 +3,7 @@ Copyright (c) 2026 John M. Davis. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: John M. Davis
 -/
-import BPCh4.Basic
+import BPCh4.Picard
 
 /-!
 # Existence and uniqueness for initial value problems (Bohner & Peterson, Theorem 4.5)
@@ -392,7 +392,40 @@ problem `Lx = f`, `x(t₀) = x₀`, `x^Δ(t₀) = x₀'` has a solution on all o
 theorem exists_isSolution {p q f : ℝ → ℝ} (hyp : SelfAdjointHyp T p q) (hf : T.IsRdContinuous f)
     {t₀ : ℝ} (ht₀ : t₀ ∈ T.kappa) (x₀ x₀' : ℝ) :
     ∃ x, IsSolution T p q f x ∧ x t₀ = x₀ ∧ T.deltaDeriv x t₀ = x₀' := by
-  sorry
+  obtain ⟨hc₁, hc₂, hc₃⟩ := hyp.rdContinuous_coeffs
+  have hc : SysCoeffs T (fun t ↦ (p t)⁻¹) (fun t ↦ -q t) (fun t ↦ -(q t * T.μ t * (p t)⁻¹)) f :=
+    ⟨hc₁, hc₂, hc₃, hf⟩
+  have hreg : ∀ s ∈ T, 1 + T.μ s * -(q s * T.μ s * (p s)⁻¹) - T.μ s ^ 2 * (p s)⁻¹ * -q s ≠ 0 :=
+    fun s _ ↦ by
+      have e : 1 + T.μ s * -(q s * T.μ s * (p s)⁻¹) - T.μ s ^ 2 * (p s)⁻¹ * -q s = 1 := by ring
+      rw [e]; exact one_ne_zero
+  obtain ⟨u, v, hu0, hv0, hD⟩ :=
+    exists_global_sol hc hreg (T.kappa_subset ht₀) x₀ (p t₀ * x₀')
+  have hcu : ContinuousOn u (T : Set ℝ) := fun t ht ↦ (hD t ht).1.continuousWithinAt ht
+  have hcv : ContinuousOn v (T : Set ℝ) := fun t ht ↦ (hD t ht).2.continuousWithinAt ht
+  have hdd : ∀ t ∈ T.kappa, T.deltaDeriv u t = (p t)⁻¹ * v t := fun t ht ↦
+    (hD t (T.kappa_subset ht)).1.deltaDeriv_eq ht
+  have hqd : ∀ t ∈ T.kappa, quasiDeriv T p u t = v t := fun t ht ↦ by
+    have hp := hyp.ne_zero t (T.kappa_subset ht)
+    unfold quasiDeriv; rw [hdd t ht]; field_simp
+  have hDq : ∀ t ∈ kappa2 T, T.HasDeltaDerivAt (quasiDeriv T p u)
+      (-q t * u t + -(q t * T.μ t * (p t)⁻¹) * v t + f t) t := fun t ht ↦
+    (hD t (T.kappa_subset ht.1)).2.congr_kappa_real ht fun s hs ↦ (hqd s hs).symm
+  refine ⟨u, ⟨⟨fun t ht ↦ (hD t (T.kappa_subset ht)).1.deltaDifferentiableAt,
+    (hcv.mono T.kappa_subset).congr fun t ht ↦ hqd t ht,
+    fun t ht ↦ (hDq t ht).deltaDifferentiableAt,
+    ⟨_, hc.rd₂ hcu hcv, fun t ht ↦ (hDq t ht).deltaDeriv_eq ht.1⟩⟩, fun t ht ↦ ?_⟩, hu0, ?_⟩
+  · have htT := T.kappa_subset ht.1
+    have hp := hyp.ne_zero t htT
+    have hσ := (hD t htT).1.apply_sigma htT
+    rw [smul_eq_mul] at hσ
+    unfold L
+    rw [(hDq t ht).deltaDeriv_eq ht.1, hσ]
+    field_simp
+    ring
+  · have hp := hyp.ne_zero t₀ (T.kappa_subset ht₀)
+    rw [hdd t₀ ht₀, hv0]
+    field_simp
 
 /-- Uniqueness on an interval: two solutions of `Lx = f` on `[a, b]` (`b ∈ T^{κ²}`) with the
 same initial values at `a` agree on `[a, σ²(b)]`. -/
