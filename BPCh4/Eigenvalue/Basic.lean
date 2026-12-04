@@ -661,13 +661,6 @@ theorem isolated (lam : ℝ) : ∀ᶠ ν in 𝓝[≠] lam, ¬P.IsEigenvalue ν :
     rwa [h0] at hν
   · exact (hA.continuousAt.eventually_ne h0).filter_mono nhdsWithin_le_nhds
 
-/-- **Lemma 4.97.** `limsup_{ν → λ} n(ν) ≤ n(λ) + 1`, and if equality holds, then
-`x(b, λ) = 0`. -/
-theorem zeroCount_limsup (lam : ℝ) :
-    (∀ᶠ ν in 𝓝 lam, P.zeroCount ν ≤ P.zeroCount lam + 1) ∧
-      ((∃ᶠ ν in 𝓝 lam, P.zeroCount ν = P.zeroCount lam + 1) → P.sol lam P.b = 0) := by
-  sorry
-
 /-! ### Lemma 4.99 -/
 
 section Sol
@@ -1561,6 +1554,464 @@ theorem charFun_pos_atBot : ∀ᶠ lam in atBot, 0 < P.charFun lam := by
   · exact Eventually.of_forall fun lam ↦ by
       rw [(P.charFun_eq_mu hP lam).1]; exact (P.charFun_eq_mu hP lam).2
   · exact (P.charFun_atBot hP).eventually_gt_atTop 0
+
+/-! ### Lemma 4.97
+
+We prove, by induction along `[a, b]`, that for every `s` and all `ν` near `λ`, `x(·, ν)` has at
+most as many generalized zeros in `(a, s]` (a zero at `s` included) as `x(·, λ)`, and one fewer
+if `x(s, λ) = 0` and `x(·, ν)` has not yet crossed zero at `s`. -/
+
+/-- The generalized zeros `t` of `y` with `a < t ≤ s`; a zero at `s` is included. -/
+def genZerosLe (y : ℝ → ℝ) (s : ℝ) : Set ℝ :=
+  {t | t ∈ T ∧ P.a < t ∧ t ≤ s ∧ (y t = 0 ∨ (T.IsLeftScattered t ∧ y (T.ρ t) * y t < 0))}
+
+/-- The generalized zeros of `y` in `(s, s']`. -/
+def genZerosIoc (y : ℝ → ℝ) (s s' : ℝ) : Set ℝ :=
+  {t | t ∈ P.genZerosLe y s' ∧ s < t}
+
+theorem encard_genZerosLe {y : ℝ → ℝ} {s s' : ℝ} (h : s ≤ s') :
+    (P.genZerosLe y s').encard =
+      (P.genZerosLe y s).encard + (P.genZerosIoc y s s').encard := by
+  have e : P.genZerosLe y s' = P.genZerosLe y s ∪ P.genZerosIoc y s s' := by
+    ext t
+    constructor
+    · rintro ⟨h1, h2, h3, h4⟩
+      rcases le_or_gt t s with hts | hts
+      · exact Or.inl ⟨h1, h2, hts, h4⟩
+      · exact Or.inr ⟨⟨h1, h2, h3, h4⟩, hts⟩
+    · rintro (⟨h1, h2, h3, h4⟩ | ⟨h1, -⟩)
+      · exact ⟨h1, h2, h3.trans h, h4⟩
+      · exact h1
+  rw [e, encard_union_eq]
+  rw [Set.disjoint_left]
+  rintro t ⟨-, -, hts, -⟩ ⟨-, hst⟩
+  exact absurd hts (not_le.mpr hst)
+
+theorem mul_pos_of_abs_sub_lt {u v : ℝ} (h : |u - v| < |v|) : 0 < u * v := by
+  rw [abs_sub_lt_iff] at h
+  rcases lt_trichotomy v 0 with hv | hv | hv
+  · rw [abs_of_neg hv] at h; nlinarith
+  · rw [hv, abs_zero] at h; linarith [h.1, h.2]
+  · rw [abs_of_pos hv] at h; nlinarith
+
+/-- If `y^Δ d > 0` on `[u, w)`, then `y(u) d < y(w) d`. -/
+theorem mul_lt_of_deriv {y : ℝ → ℝ} (hy : IsInD T 1 y) {d u w : ℝ} (hu : u ∈ T) (hw : w ∈ T)
+    (huw : u < w) (hwb : w ≤ P.b)
+    (hd : ∀ s ∈ T, u ≤ s → s < w → 0 < T.deltaDeriv y s * d) : y u * d < y w * d := by
+  have := lt_of_hasDeltaDerivAt_pos (f := fun s ↦ d * y s)
+    (f' := fun s ↦ d * T.deltaDeriv y s) hu hw huw
+    (fun s hs h1 h2 ↦ ⟨((hy.1 s (P.mem_kappa_of_le_b hs (h2.le.trans hwb))).hasDeltaDerivAt).const_mul d,
+      by rw [mul_comm]; exact hd s hs h1 h2⟩)
+    (continuousWithinAt_const.mul (hy.continuousOn w hw))
+  simpa only [mul_comm d] using this
+
+/-- A generalized zero `t` of `y` in `(u, w]`, where `y^Δ d > 0` on `[u, w)`, has `y(t) d ≥ 0` and
+`y(s) d < 0` for `s ∈ [u, t)`. -/
+theorem genZero_window {y : ℝ → ℝ} (hy : IsInD T 1 y) {d u w t : ℝ} (hu : u ∈ T)
+    (hwb : w ≤ P.b) (hd : ∀ s ∈ T, u ≤ s → s < w → 0 < T.deltaDeriv y s * d) (ht : t ∈ T)
+    (hut : u < t) (htw : t ≤ w) (hz : y t = 0 ∨ (T.IsLeftScattered t ∧ y (T.ρ t) * y t < 0)) :
+    0 ≤ y t * d ∧ ∀ s ∈ T, u ≤ s → s < t → y s * d < 0 := by
+  have hlt : ∀ s ∈ T, u ≤ s → s < t → y s * d < y t * d := fun s hs hus hst ↦
+    P.mul_lt_of_deriv hy hs ht hst (htw.trans hwb)
+      fun r hr h1 h2 ↦ hd r hr (hus.trans h1) (h2.trans_le htw)
+  rcases hz with h0 | ⟨hls, hneg⟩
+  · refine ⟨by simp [h0], fun s hs hus hst ↦ ?_⟩
+    have := hlt s hs hus hst
+    simpa [h0] using this
+  · have hd0 : d ≠ 0 := by
+      rintro rfl
+      have := hd u hu le_rfl (hut.trans_le htw)
+      simp at this
+    have hρ : T.ρ t < t := hls.rho_lt
+    have hρT : T.ρ t ∈ T := T.rho_mem ht
+    have huρ : u ≤ T.ρ t := T.le_rho_of_lt hu hut
+    have h1 := hlt _ hρT huρ hρ
+    have hprod : (y (T.ρ t) * d) * (y t * d) < 0 := by
+      have e : (y (T.ρ t) * d) * (y t * d) = (y (T.ρ t) * y t) * d ^ 2 := by ring
+      rw [e]
+      exact mul_neg_of_neg_of_pos hneg (by positivity)
+    have hρneg : y (T.ρ t) * d < 0 := by
+      by_contra hc
+      push Not at hc
+      nlinarith [mul_nonneg hc (hc.trans h1.le)]
+    refine ⟨by nlinarith, fun s hs hus hst ↦ ?_⟩
+    rcases (T.le_rho_of_lt hs hst).lt_or_eq with h | h
+    · have := P.mul_lt_of_deriv hy hs hρT h (hρ.le.trans (htw.trans hwb))
+        fun r hr h1 h2 ↦ hd r hr (hus.trans h1) ((h2.trans hρ).trans_le htw)
+      linarith
+    · rw [h]; exact hρneg
+
+theorem genZerosIoc_encard_le_one {y : ℝ → ℝ} (hy : IsInD T 1 y) {d u w : ℝ} (hu : u ∈ T)
+    (hwb : w ≤ P.b) (hd : ∀ s ∈ T, u ≤ s → s < w → 0 < T.deltaDeriv y s * d) :
+    (P.genZerosIoc y u w).encard ≤ 1 := by
+  rw [encard_le_one_iff]
+  rintro t₁ t₂ ⟨⟨ht₁, -, ht₁w, hz₁⟩, hu₁⟩ ⟨⟨ht₂, -, ht₂w, hz₂⟩, hu₂⟩
+  by_contra hne
+  rcases lt_or_gt_of_ne hne with h | h
+  · have a1 := (P.genZero_window hy hu hwb hd ht₁ hu₁ ht₁w hz₁).1
+    have a2 := (P.genZero_window hy hu hwb hd ht₂ hu₂ ht₂w hz₂).2 t₁ ht₁ hu₁.le h
+    linarith
+  · have a1 := (P.genZero_window hy hu hwb hd ht₂ hu₂ ht₂w hz₂).1
+    have a2 := (P.genZero_window hy hu hwb hd ht₁ hu₁ ht₁w hz₁).2 t₂ ht₂ hu₂.le h
+    linarith
+
+theorem genZerosIoc_encard_eq_zero_of_nonneg {y : ℝ → ℝ} (hy : IsInD T 1 y) {d u w : ℝ}
+    (hu : u ∈ T) (hwb : w ≤ P.b) (hd : ∀ s ∈ T, u ≤ s → s < w → 0 < T.deltaDeriv y s * d)
+    (h0 : 0 ≤ y u * d) : (P.genZerosIoc y u w).encard = 0 := by
+  rw [encard_eq_zero, eq_empty_iff_forall_notMem]
+  rintro t ⟨⟨ht, -, htw, hz⟩, hut⟩
+  have := (P.genZero_window hy hu hwb hd ht hut htw hz).2 u hu le_rfl hut
+  linarith
+
+theorem genZerosIoc_encard_eq_zero_of_neg {y : ℝ → ℝ} (hy : IsInD T 1 y) {d u w : ℝ}
+    (hu : u ∈ T) (hw : w ∈ T) (hwb : w ≤ P.b)
+    (hd : ∀ s ∈ T, u ≤ s → s < w → 0 < T.deltaDeriv y s * d)
+    (h0 : y w * d < 0) : (P.genZerosIoc y u w).encard = 0 := by
+  rw [encard_eq_zero, eq_empty_iff_forall_notMem]
+  rintro t ⟨⟨ht, -, htw, hz⟩, hut⟩
+  have h1 := (P.genZero_window hy hu hwb hd ht hut htw hz).1
+  rcases htw.lt_or_eq with h | h
+  · have := P.mul_lt_of_deriv hy ht hw h hwb fun s hs h1 h2 ↦ hd s hs (hut.le.trans h1) h2
+    linarith
+  · rw [h] at h1; linarith
+
+theorem genZerosIoc_encard_eq_zero_of_sign {y : ℝ → ℝ} {c u w : ℝ} (hu : u ∈ T)
+    (h : ∀ r ∈ T, u ≤ r → r ≤ w → 0 < y r * c) : (P.genZerosIoc y u w).encard = 0 := by
+  rw [encard_eq_zero, eq_empty_iff_forall_notMem]
+  rintro t ⟨⟨ht, -, htw, hz⟩, hut⟩
+  have h1 := h t ht hut.le htw
+  rcases hz with h0 | ⟨-, hneg⟩
+  · rw [h0, zero_mul] at h1; exact lt_irrefl _ h1
+  · have h2 := h _ (T.rho_mem ht) (T.le_rho_of_lt hu hut) ((T.rho_le t).trans htw)
+    nlinarith [mul_pos h1 h2, sq_nonneg c]
+
+theorem genZerosIoc_sigma_encard_le_one {y : ℝ → ℝ} {s : ℝ} :
+    (P.genZerosIoc y s (T.σ s)).encard ≤ 1 := by
+  rw [encard_le_one_iff]
+  have key : ∀ t ∈ P.genZerosIoc y s (T.σ s), t = T.σ s := by
+    rintro t ⟨⟨ht, -, htσ, -⟩, hst⟩
+    exact le_antisymm htσ (T.sigma_le_of_lt ht hst)
+  intro t₁ t₂ h₁ h₂
+  rw [key t₁ h₁, key t₂ h₂]
+
+theorem one_le_genZerosIoc_sigma {y : ℝ → ℝ} {s : ℝ} (has : P.a ≤ s)
+    (hrs : T.IsRightScattered s) (h : y (T.σ s) = 0 ∨ y s * y (T.σ s) < 0) :
+    1 ≤ (P.genZerosIoc y s (T.σ s)).encard := by
+  rw [one_le_encard_iff_nonempty]
+  refine ⟨T.σ s, ⟨T.sigma_mem hrs.mem, has.trans_lt hrs.lt_sigma, le_rfl, ?_⟩, hrs.lt_sigma⟩
+  rcases h with h | h
+  · exact Or.inl h
+  · refine Or.inr ⟨T.isLeftScattered_sigma_of_isRightScattered hrs, ?_⟩
+    rwa [T.rho_sigma_of_isRightScattered hrs]
+
+theorem genZerosIoc_sigma_encard_eq_zero {y : ℝ → ℝ} {s : ℝ} (hrs : T.IsRightScattered s)
+    (h1 : y (T.σ s) ≠ 0) (h2 : 0 ≤ y s * y (T.σ s)) :
+    (P.genZerosIoc y s (T.σ s)).encard = 0 := by
+  rw [encard_eq_zero, eq_empty_iff_forall_notMem]
+  rintro t ⟨⟨ht, -, htσ, hz⟩, hst⟩
+  have e : t = T.σ s := le_antisymm htσ (T.sigma_le_of_lt ht hst)
+  subst e
+  rcases hz with h0 | ⟨-, hneg⟩
+  · exact h1 h0
+  · rw [T.rho_sigma_of_isRightScattered hrs] at hneg
+    linarith
+
+/-- Uniform convergence of `x(·, ν)` and `x^Δ(·, ν)` on `[ρ(a), b]` as `ν → λ`. -/
+theorem sol_unif (lam : ℝ) {ε : ℝ} (hε : 0 < ε) : ∀ᶠ ν in 𝓝 lam, ∀ t ∈ T, T.ρ P.a ≤ t →
+    t ≤ P.b → |P.sol ν t - P.sol lam t| < ε ∧
+      |T.deltaDeriv (P.sol ν) t - T.deltaDeriv (P.sol lam) t| < ε := by
+  obtain ⟨C, δ, hδ, hC⟩ := P.sol_lipschitz lam
+  have hK : 0 < ε / (|C| + 1) := by positivity
+  filter_upwards [Metric.ball_mem_nhds lam (lt_min hδ hK)] with ν hν t ht h1 h2
+  rw [Metric.mem_ball, Real.dist_eq, lt_min_iff] at hν
+  obtain ⟨e1, e2⟩ := hC ν hν.1.le t ht h1 h2
+  have h3 : C * |ν - lam| < ε := by
+    have h4 : (|C| + 1) * |ν - lam| < ε := by
+      have := mul_lt_mul_of_pos_left hν.2 (by positivity : (0 : ℝ) < |C| + 1)
+      rwa [mul_div_cancel₀ _ (by positivity : (|C| + 1) ≠ 0)] at this
+    nlinarith [le_abs_self C, abs_nonneg (ν - lam)]
+  exact ⟨e1.trans_lt h3, e2.trans_lt h3⟩
+
+theorem eventually_sol_mul_pos (lam : ℝ) {t : ℝ} (ht : t ∈ T) (h1 : T.ρ P.a ≤ t) (h2 : t ≤ P.b)
+    (h0 : P.sol lam t ≠ 0) : ∀ᶠ ν in 𝓝 lam, 0 < P.sol ν t * P.sol lam t := by
+  filter_upwards [P.sol_unif lam (abs_pos.2 h0)] with ν hν
+  exact mul_pos_of_abs_sub_lt (hν t ht h1 h2).1
+
+/-- A window around `t` on which `f` and all `g ν` with `ν` near `λ` have the sign of `f(t)`. -/
+theorem exists_sign_window {f : ℝ → ℝ} {g : ℝ → ℝ → ℝ} {l : Filter ℝ} {t : ℝ}
+    (hf : ContinuousWithinAt f (T : Set ℝ) t) (h0 : f t ≠ 0)
+    (hg : ∀ ε > 0, ∀ᶠ ν in l, ∀ r ∈ T, T.ρ P.a ≤ r → r ≤ P.b → |g ν r - f r| < ε) :
+    ∃ δ > 0, (∀ r ∈ T, |r - t| < δ → 0 < f r * f t) ∧
+      ∀ᶠ ν in l, ∀ r ∈ T, T.ρ P.a ≤ r → r ≤ P.b → |r - t| < δ → 0 < g ν r * f t := by
+  have hc : 0 < |f t| / 2 := half_pos (abs_pos.2 h0)
+  obtain ⟨δ, hδ, hfδ⟩ := Metric.continuousWithinAt_iff.mp hf (|f t| / 2) hc
+  have e1 : ∀ r ∈ T, |r - t| < δ → |f r - f t| < |f t| / 2 := fun r hr hrt ↦ by
+    have := hfδ hr (by rwa [Real.dist_eq]); rwa [Real.dist_eq] at this
+  refine ⟨δ, hδ, fun r hr hrt ↦ mul_pos_of_abs_sub_lt (by linarith [e1 r hr hrt]), ?_⟩
+  filter_upwards [hg _ hc] with ν hν r hr h1 h2 hrt
+  have e2 := hν r hr h1 h2
+  refine mul_pos_of_abs_sub_lt ?_
+  calc |g ν r - f t| ≤ |g ν r - f r| + |f r - f t| := abs_sub_le _ _ _
+    _ < |f t| := by linarith [e1 r hr hrt]
+
+theorem abs_sub_lt_of_mem {r t δ s : ℝ} (h1 : s ≤ r) (h2 : r ≤ t) (h3 : t - δ < s) :
+    |r - t| < δ := by
+  rw [abs_sub_lt_iff]; constructor <;> linarith
+
+theorem abs_sub_lt_of_mem' {r t δ s : ℝ} (h1 : t ≤ r) (h2 : r ≤ s) (h3 : s < t + δ) :
+    |r - t| < δ := by
+  rw [abs_sub_lt_iff]; constructor <;> linarith
+
+/-- The invariant in the proof of Lemma 4.97. -/
+theorem genZerosLe_le (lam : ℝ) : ∀ s ∈ T, P.a ≤ s → s ≤ P.b →
+    (P.genZerosLe (P.sol lam) s).encard ≠ ⊤ ∧
+    ∀ᶠ ν in 𝓝 lam, (P.genZerosLe (P.sol ν) s).encard ≤ (P.genZerosLe (P.sol lam) s).encard ∧
+      (P.sol lam s = 0 → P.sol ν s * T.deltaDeriv (P.sol lam) s < 0 →
+        (P.genZerosLe (P.sol ν) s).encard + 1 ≤ (P.genZerosLe (P.sol lam) s).encard) := by
+  have hx := P.sol_isSolution lam
+  have hne := P.sol_ne_zero lam
+  have hxν : ∀ ν, IsInD T 1 (P.sol ν) := fun ν ↦ (P.sol_isSolution ν).1
+  have hfin1 : ∀ {m n : ℕ∞}, m ≠ ⊤ → n ≤ 1 → m + n ≠ ⊤ := fun hm hn ↦
+    ne_top_of_le_ne_top (WithTop.add_ne_top.2 ⟨hm, WithTop.one_ne_top⟩) (add_le_add le_rfl hn)
+  have hD0 : ∀ t ∈ T, t ≤ P.b → P.sol lam t = 0 → T.deltaDeriv (P.sol lam) t ≠ 0 :=
+    fun t ht htb h0 h ↦ by
+      have := P.sq_add_sq_pos hx hne (P.mem_kappa_of_le_b ht htb)
+      rw [h0, h] at this; norm_num at this
+  have hunifD : ∀ ε > 0, ∀ᶠ ν in 𝓝 lam, ∀ r ∈ T, T.ρ P.a ≤ r → r ≤ P.b →
+      |T.deltaDeriv (P.sol ν) r - T.deltaDeriv (P.sol lam) r| < ε :=
+    fun ε hε ↦ (P.sol_unif lam hε).mono fun ν h r hr h1 h2 ↦ (h r hr h1 h2).2
+  have hunif : ∀ ε > 0, ∀ᶠ ν in 𝓝 lam, ∀ r ∈ T, T.ρ P.a ≤ r → r ≤ P.b →
+      |P.sol ν r - P.sol lam r| < ε :=
+    fun ε hε ↦ (P.sol_unif lam hε).mono fun ν h r hr h1 h2 ↦ (h r hr h1 h2).1
+  refine T.induction_Icc P.a_mem ?_ ?_ ?_ ?_
+  · -- `s = a`
+    have e : ∀ y, P.genZerosLe y P.a = ∅ := fun y ↦
+      eq_empty_iff_forall_notMem.2 fun t ⟨_, h1, h2, _⟩ ↦ absurd h1 (not_lt.2 h2)
+    refine ⟨by simp [e], Eventually.of_forall fun ν ↦ ⟨by simp [e], fun h0 hneg ↦ ?_⟩⟩
+    rw [P.sol_a, ← P.sol_a lam, h0, zero_mul] at hneg
+    exact absurd hneg (lt_irrefl 0)
+  · -- right-scattered step
+    intro s hs has hsb hrs ⟨hfin, hev⟩
+    have hσT := T.sigma_mem hs
+    have hlt := hrs.lt_sigma
+    have hσb : T.σ s ≤ P.b := T.sigma_le_of_lt P.b_mem_T hsb
+    have hμ : 0 < T.μ s := (T.mu_pos_iff s).2 hlt
+    have hsk := P.mem_kappa_of_le_b hs hsb.le
+    have hs2 := P.mem_kappa2_of_lt_b hs hsb
+    have hrs' : T.ρ P.a ≤ s := P.rho_a_le_a.trans has
+    have hB := sol_sigma hx.1 hsk
+    have hD := P.deltaDeriv_sigma hx hs2
+    have hpos := P.sq_add_sq_pos hx hne hsk
+    have hsplit : ∀ y, (P.genZerosLe y (T.σ s)).encard =
+        (P.genZerosLe y s).encard + (P.genZerosIoc y s (T.σ s)).encard :=
+      fun y ↦ P.encard_genZerosLe hlt.le
+    have hev2 : ∀ᶠ ν in 𝓝 lam, (P.sol lam s ≠ 0 → 0 < P.sol ν s * P.sol lam s) ∧
+        (P.sol lam (T.σ s) ≠ 0 → 0 < P.sol ν (T.σ s) * P.sol lam (T.σ s)) := by
+      refine Eventually.and ?_ ?_
+      · by_cases h : P.sol lam s = 0
+        · exact Eventually.of_forall fun _ h' ↦ absurd h h'
+        · exact (P.eventually_sol_mul_pos lam hs hrs' hsb.le h).mono fun _ h' _ ↦ h'
+      · by_cases h : P.sol lam (T.σ s) = 0
+        · exact Eventually.of_forall fun _ h' ↦ absurd h h'
+        · exact (P.eventually_sol_mul_pos lam hσT (hrs'.trans hlt.le) hσb h).mono
+            fun _ h' _ ↦ h'
+    refine ⟨by rw [hsplit]; exact hfin1 hfin P.genZerosIoc_sigma_encard_le_one, ?_⟩
+    filter_upwards [hev, hev2] with ν ⟨h1, h2⟩ ⟨h3, h4⟩
+    rw [hsplit, hsplit]
+    by_cases hB0 : P.sol lam (T.σ s) = 0
+    · have hA0 : P.sol lam s ≠ 0 := by
+        intro hA
+        have hd : T.deltaDeriv (P.sol lam) s = 0 := by
+          rw [hB0, hA, zero_add] at hB
+          exact (mul_eq_zero.1 hB.symm).resolve_left hμ.ne'
+        rw [hA, hd] at hpos; norm_num at hpos
+      have hDσ : T.deltaDeriv (P.sol lam) (T.σ s) = T.deltaDeriv (P.sol lam) s := by
+        rw [hD, hB0]; ring
+      have hAD : P.sol lam s * T.deltaDeriv (P.sol lam) s < 0 := by
+        have e : T.μ s * T.deltaDeriv (P.sol lam) s = -P.sol lam s := by linarith
+        have h2 : 0 < P.sol lam s ^ 2 := by positivity
+        have h3 : P.sol lam s * T.deltaDeriv (P.sol lam) s * T.μ s = -P.sol lam s ^ 2 := by
+          linear_combination P.sol lam s * e
+        by_contra hc
+        push Not at hc
+        nlinarith [mul_nonneg hc hμ.le]
+      have hNx := P.one_le_genZerosIoc_sigma (y := P.sol lam) has hrs (Or.inl hB0)
+      refine ⟨?_, fun _ hneg ↦ ?_⟩
+      · calc _ ≤ (P.genZerosLe (P.sol lam) s).encard + 1 :=
+              add_le_add h1 P.genZerosIoc_sigma_encard_le_one
+          _ ≤ _ := add_le_add le_rfl hNx
+      · rw [hDσ] at hneg
+        have hAν := h3 hA0
+        have hNν := P.genZerosIoc_sigma_encard_eq_zero (y := P.sol ν) hrs
+          (left_ne_zero_of_mul hneg.ne) (by nlinarith [mul_neg_of_pos_of_neg hAν hneg])
+        rw [hNν, add_zero]
+        exact add_le_add h1 hNx
+    · have hBx := h4 hB0
+      have hBν : P.sol ν (T.σ s) ≠ 0 := left_ne_zero_of_mul hBx.ne'
+      refine ⟨?_, fun h0 _ ↦ absurd h0 hB0⟩
+      by_cases hA0 : P.sol lam s = 0
+      · have hNx := P.genZerosIoc_sigma_encard_eq_zero (y := P.sol lam) hrs hB0
+          (by rw [hA0, zero_mul])
+        rw [hNx, add_zero]
+        by_cases hp : P.sol ν s * T.deltaDeriv (P.sol lam) s < 0
+        · exact (add_le_add le_rfl P.genZerosIoc_sigma_encard_le_one).trans (h2 hA0 hp)
+        · push Not at hp
+          have hDs : T.deltaDeriv (P.sol lam) s ≠ 0 := by
+            intro h; rw [hA0, h] at hpos; norm_num at hpos
+          have hBD : 0 < P.sol ν (T.σ s) * T.deltaDeriv (P.sol lam) s := by
+            rw [hB, hA0, zero_add] at hBx; nlinarith
+          have hD2 : 0 < T.deltaDeriv (P.sol lam) s ^ 2 := by positivity
+          have hNν := P.genZerosIoc_sigma_encard_eq_zero (y := P.sol ν) hrs hBν (by
+            by_contra hc; push Not at hc
+            nlinarith [mul_nonneg hp hBD.le, mul_neg_of_neg_of_pos hc hD2])
+          rw [hNν, add_zero]; exact h1
+      · have hAx := h3 hA0
+        by_cases hAB : P.sol lam s * P.sol lam (T.σ s) < 0
+        · exact add_le_add h1 (P.genZerosIoc_sigma_encard_le_one.trans
+            (P.one_le_genZerosIoc_sigma has hrs (Or.inr hAB)))
+        · push Not at hAB
+          have hNν := P.genZerosIoc_sigma_encard_eq_zero (y := P.sol ν) hrs hBν (by
+            by_contra hc; push Not at hc
+            nlinarith [mul_pos hAx hBx, mul_neg_of_neg_of_pos hc hAx])
+          rw [hNν, add_zero]; exact h1.trans le_self_add
+  · -- right-dense step
+    intro t ht hat htb _ ⟨hfin, hev⟩
+    have hrt : T.ρ P.a ≤ t := P.rho_a_le_a.trans hat
+    have htk := P.mem_kappa_of_le_b ht htb.le
+    have hsplit : ∀ y {s}, t ≤ s → (P.genZerosLe y s).encard =
+        (P.genZerosLe y t).encard + (P.genZerosIoc y t s).encard :=
+      fun y _ h ↦ P.encard_genZerosLe h
+    by_cases h0 : P.sol lam t = 0
+    · have hd0 := hD0 t ht htb.le h0
+      obtain ⟨δ, hδ, hwx, hwν⟩ :=
+        P.exists_sign_window (continuousWithinAt_deltaDeriv hx.1 htk) hd0 hunifD
+      refine ⟨δ, hδ, fun s hs hts hsδ hsb ↦ ?_⟩
+      have hdx : ∀ r ∈ T, t ≤ r → r < s → 0 < T.deltaDeriv (P.sol lam) r *
+          T.deltaDeriv (P.sol lam) t :=
+        fun r hr h1 h2 ↦ hwx r hr (abs_sub_lt_of_mem' h1 h2.le hsδ)
+      have hNx := P.genZerosIoc_encard_eq_zero_of_nonneg hx.1 ht hsb hdx (by rw [h0, zero_mul])
+      have hXs : P.sol lam s ≠ 0 := by
+        have := P.mul_lt_of_deriv hx.1 ht hs hts hsb hdx
+        rw [h0, zero_mul] at this
+        exact left_ne_zero_of_mul this.ne'
+      refine ⟨by rw [hsplit _ hts.le, hNx, add_zero]; exact hfin, ?_⟩
+      filter_upwards [hev, hwν] with ν ⟨e1, e2⟩ hν
+      have hdν : ∀ r ∈ T, t ≤ r → r < s → 0 < T.deltaDeriv (P.sol ν) r *
+          T.deltaDeriv (P.sol lam) t :=
+        fun r hr h1 h2 ↦ hν r hr (hrt.trans h1) (h2.le.trans hsb)
+          (abs_sub_lt_of_mem' h1 h2.le hsδ)
+      refine ⟨?_, fun h _ ↦ absurd h hXs⟩
+      rw [hsplit _ hts.le, hsplit _ hts.le, hNx, add_zero]
+      by_cases hp : P.sol ν t * T.deltaDeriv (P.sol lam) t < 0
+      · exact (add_le_add le_rfl (P.genZerosIoc_encard_le_one (hxν ν) ht hsb hdν)).trans
+          (e2 h0 hp)
+      · push Not at hp
+        rw [P.genZerosIoc_encard_eq_zero_of_nonneg (hxν ν) ht hsb hdν hp, add_zero]
+        exact e1
+    · obtain ⟨δ, hδ, hwx, hwν⟩ := P.exists_sign_window (hx.1.continuousOn t ht) h0 hunif
+      refine ⟨δ, hδ, fun s hs hts hsδ hsb ↦ ?_⟩
+      have hNx := P.genZerosIoc_encard_eq_zero_of_sign (y := P.sol lam) ht
+        fun r hr h1 h2 ↦ hwx r hr (abs_sub_lt_of_mem' h1 h2 hsδ)
+      have hXs : P.sol lam s ≠ 0 :=
+        left_ne_zero_of_mul (hwx s hs (abs_sub_lt_of_mem' hts.le le_rfl hsδ)).ne'
+      refine ⟨by rw [hsplit _ hts.le, hNx, add_zero]; exact hfin, ?_⟩
+      filter_upwards [hev, hwν] with ν ⟨e1, _⟩ hν
+      refine ⟨?_, fun h _ ↦ absurd h hXs⟩
+      rw [hsplit _ hts.le, hsplit _ hts.le, hNx, add_zero,
+        P.genZerosIoc_encard_eq_zero_of_sign (y := P.sol ν) ht
+          fun r hr h1 h2 ↦ hν r hr (hrt.trans h1) (h2.trans hsb)
+            (abs_sub_lt_of_mem' h1 h2 hsδ), add_zero]
+      exact e1
+  · -- left-dense step
+    intro t ht hat htb hld hprev
+    have htk := P.mem_kappa_of_le_b ht htb
+    have hpick : ∀ δ > 0, ∃ r₀ ∈ T, P.a ≤ r₀ ∧ t - δ < r₀ ∧ r₀ < t := fun δ hδ ↦ by
+      obtain ⟨r₀, hr₀, h1, h2⟩ :=
+        (T.isLeftDense_iff ht).1 hld (min δ (t - P.a)) (lt_min hδ (sub_pos.2 hat))
+      exact ⟨r₀, hr₀, by linarith [min_le_right δ (t - P.a)],
+        by linarith [min_le_left δ (t - P.a)], h2⟩
+    by_cases h0 : P.sol lam t = 0
+    · have hd0 := hD0 t ht htb h0
+      obtain ⟨δ, hδ, hwx, hwν⟩ :=
+        P.exists_sign_window (continuousWithinAt_deltaDeriv hx.1 htk) hd0 hunifD
+      obtain ⟨r₀, hr₀, har, htr, hrt₀⟩ := hpick δ hδ
+      obtain ⟨hfin, hev⟩ := hprev r₀ hr₀ har hrt₀
+      have hsplit : ∀ y, (P.genZerosLe y t).encard =
+          (P.genZerosLe y r₀).encard + (P.genZerosIoc y r₀ t).encard :=
+        fun y ↦ P.encard_genZerosLe hrt₀.le
+      have hdx : ∀ r ∈ T, r₀ ≤ r → r < t → 0 < T.deltaDeriv (P.sol lam) r *
+          T.deltaDeriv (P.sol lam) t :=
+        fun r hr h1 h2 ↦ hwx r hr (abs_sub_lt_of_mem h1 h2.le htr)
+      have hNx1 := P.genZerosIoc_encard_le_one hx.1 hr₀ htb hdx
+      have hNx2 : 1 ≤ (P.genZerosIoc (P.sol lam) r₀ t).encard :=
+        one_le_encard_iff_nonempty.2 ⟨t, ⟨ht, hat, le_rfl, Or.inl h0⟩, hrt₀⟩
+      refine ⟨by rw [hsplit]; exact hfin1 hfin hNx1, ?_⟩
+      filter_upwards [hev, hwν] with ν ⟨e1, _⟩ hν
+      have hdν : ∀ r ∈ T, r₀ ≤ r → r < t → 0 < T.deltaDeriv (P.sol ν) r *
+          T.deltaDeriv (P.sol lam) t :=
+        fun r hr h1 h2 ↦ hν r hr (P.rho_a_le_a.trans (har.trans h1)) (h2.le.trans htb)
+          (abs_sub_lt_of_mem h1 h2.le htr)
+      rw [hsplit, hsplit]
+      refine ⟨add_le_add e1 ((P.genZerosIoc_encard_le_one (hxν ν) hr₀ htb hdν).trans hNx2),
+        fun _ hp ↦ ?_⟩
+      rw [P.genZerosIoc_encard_eq_zero_of_neg (hxν ν) hr₀ ht htb hdν hp, add_zero]
+      exact add_le_add e1 hNx2
+    · obtain ⟨δ, hδ, hwx, hwν⟩ := P.exists_sign_window (hx.1.continuousOn t ht) h0 hunif
+      obtain ⟨r₀, hr₀, har, htr, hrt₀⟩ := hpick δ hδ
+      obtain ⟨hfin, hev⟩ := hprev r₀ hr₀ har hrt₀
+      have hsplit : ∀ y, (P.genZerosLe y t).encard =
+          (P.genZerosLe y r₀).encard + (P.genZerosIoc y r₀ t).encard :=
+        fun y ↦ P.encard_genZerosLe hrt₀.le
+      have hNx := P.genZerosIoc_encard_eq_zero_of_sign (y := P.sol lam) hr₀
+        fun r hr h1 h2 ↦ hwx r hr (abs_sub_lt_of_mem h1 h2 htr)
+      refine ⟨by rw [hsplit, hNx, add_zero]; exact hfin, ?_⟩
+      filter_upwards [hev, hwν] with ν ⟨e1, _⟩ hν
+      refine ⟨?_, fun h _ ↦ absurd h h0⟩
+      rw [hsplit, hsplit, hNx, add_zero,
+        P.genZerosIoc_encard_eq_zero_of_sign (y := P.sol ν) hr₀
+          fun r hr h1 h2 ↦ hν r hr (P.rho_a_le_a.trans (har.trans h1)) (h2.trans htb)
+            (abs_sub_lt_of_mem h1 h2 htr), add_zero]
+      exact e1
+
+theorem genZeros_subset_genZerosLe (y : ℝ → ℝ) : P.genZeros y ⊆ P.genZerosLe y P.b := by
+  rintro t ⟨ht, (⟨h1, h2, h3⟩ | ⟨h1, h2, h3, h4⟩)⟩
+  · exact ⟨ht, h1, h2.le, Or.inl h3⟩
+  · exact ⟨ht, h1, h2, Or.inr ⟨h3, h4⟩⟩
+
+theorem genZerosLe_subset (y : ℝ → ℝ) : P.genZerosLe y P.b ⊆ P.genZeros y ∪ {P.b} := by
+  rintro t ⟨ht, h1, h2, h3 | h3⟩
+  · rcases h2.lt_or_eq with h2 | h2
+    · exact Or.inl ⟨ht, Or.inl ⟨h1, h2, h3⟩⟩
+    · exact Or.inr h2
+  · exact Or.inl ⟨ht, Or.inr ⟨h1, h2, h3⟩⟩
+
+theorem genZerosLe_subset_of_ne (y : ℝ → ℝ) (hb : y P.b ≠ 0) :
+    P.genZerosLe y P.b ⊆ P.genZeros y := by
+  rintro t ⟨ht, h1, h2, h3 | h3⟩
+  · rcases h2.lt_or_eq with h2 | h2
+    · exact ⟨ht, Or.inl ⟨h1, h2, h3⟩⟩
+    · exact absurd (h2 ▸ h3) hb
+  · exact ⟨ht, Or.inr ⟨h1, h2, h3⟩⟩
+
+/-- **Lemma 4.97.** `limsup_{ν → λ} n(ν) ≤ n(λ) + 1`, and if equality holds, then
+`x(b, λ) = 0`. The book leaves the proof as Exercise 4.98. -/
+theorem zeroCount_limsup (lam : ℝ) :
+    (∀ᶠ ν in 𝓝 lam, P.zeroCount ν ≤ P.zeroCount lam + 1) ∧
+      ((∃ᶠ ν in 𝓝 lam, P.zeroCount ν = P.zeroCount lam + 1) → P.sol lam P.b = 0) := by
+  obtain ⟨hfin, hev⟩ := P.genZerosLe_le lam P.b P.b_mem_T P.a_lt_b.le le_rfl
+  have hν : ∀ᶠ ν in 𝓝 lam, P.zeroCount ν ≤ (P.genZerosLe (P.sol lam) P.b).encard :=
+    hev.mono fun ν h ↦ (encard_le_encard (P.genZeros_subset_genZerosLe _)).trans h.1
+  refine ⟨hν.mono fun ν h ↦ h.trans ?_, fun hfr ↦ ?_⟩
+  · refine (encard_le_encard (P.genZerosLe_subset _)).trans ((encard_union_le _ _).trans ?_)
+    rw [encard_singleton]; rfl
+  · by_contra hb
+    have hle : (P.genZerosLe (P.sol lam) P.b).encard ≤ P.zeroCount lam :=
+      encard_le_encard (P.genZerosLe_subset_of_ne _ hb)
+    have hlt : P.zeroCount lam ≠ ⊤ :=
+      ne_top_of_le_ne_top hfin (encard_le_encard (P.genZeros_subset_genZerosLe _))
+    obtain ⟨ν, h1, h2⟩ := (hfr.and_eventually hν).exists
+    rw [h1] at h2
+    exact lt_irrefl _ ((ENat.add_one_le_iff hlt).1 (h2.trans hle))
 
 end SLProblem
 
