@@ -80,6 +80,20 @@ theorem exists_lower_bound : ∃ L, ∀ ν, P.IsEigenvalue ν → L < ν := by
   rw [hν] at this
   exact lt_irrefl 0 this
 
+/-- **Theorem 4.106** (first part). The eigenvalues of (4.51) can be arranged as
+`-∞ < λ₁ < λ₂ < ⋯`: there are finitely many below any bound. -/
+theorem finite_eigenvalues_le (l : ℝ) : {lam | P.IsEigenvalue lam ∧ lam ≤ l}.Finite := by
+  obtain ⟨L, hL⟩ := P.exists_lower_bound
+  have hc : IsCompact ({ν | P.IsEigenvalue ν} ∩ Icc L l) :=
+    isCompact_Icc.inter_left P.isClosed_eigenvalues
+  have hd : IsDiscrete ({ν | P.IsEigenvalue ν} ∩ Icc L l) := by
+    rw [isDiscrete_iff_discreteTopology, discreteTopology_subtype_iff]
+    intro x _
+    rw [inf_principal_eq_bot]
+    filter_upwards [P.isolated x] with y hy
+    exact fun h ↦ hy h.1
+  exact (hc.finite hd).subset fun ν ⟨h1, h2⟩ ↦ ⟨h1, (hL ν h1).le, h2⟩
+
 theorem dirichlet_isEigenvalue_iff (ν : ℝ) :
     P.dirichlet.IsEigenvalue ν ↔ P.sol ν P.b = 0 := by
   rw [isEigenvalue_iff]
@@ -1042,6 +1056,61 @@ theorem picone_bound {k : ℕ} {lam : ℝ} {ρs : Fin k → ℝ} {xs : Fin k →
     Finset.sum_nonneg fun i _ ↦ mul_nonneg (sq_nonneg _) (sub_pos.2 (hlt i)).le
   linarith
 
+/-- Eigenfunctions for distinct eigenvalues, normalized, are orthonormal. -/
+theorem orthonormal_eigen {ι : Type*} [DecidableEq ι] {ls : ι → ℝ} {xs : ι → ℝ → ℝ}
+    (hinj : Function.Injective ls) (hxs : ∀ i, P.IsEigenfunction (ls i) (xs i))
+    (hnorm : ∀ i, P.norm (fun t ↦ xs i (T.σ t)) = 1) (i j : ι) :
+    P.inner (fun t ↦ xs i (T.σ t)) (fun t ↦ xs j (T.σ t)) = if i = j then 1 else 0 := by
+  split_ifs with h
+  · subst h; exact P.inner_self_of_norm (hnorm i)
+  · exact P.inner_sigma_eq_zero (fun h' ↦ h (hinj h')) (hxs i) (hxs j)
+
+theorem eigCount_of_isKth {k : ℕ} {l : ℝ} (h : P.IsKthEigenvalue k l) : P.eigCount l = k := h.2
+
+/-- The eigenvalues numbered by `IsKthEigenvalue` increase with the index. -/
+theorem lt_of_isKth {i j : ℕ} {l l' : ℝ} (hl : P.IsKthEigenvalue i l)
+    (hl' : P.IsKthEigenvalue j l') (hij : i < j) : l < l' := by
+  by_contra h
+  push Not at h
+  have := P.eigCount_mono h
+  rw [P.eigCount_of_isKth hl, P.eigCount_of_isKth hl'] at this
+  norm_cast at this
+  omega
+
+/-- A finite set with more than `k` elements has an element with exactly `k` elements below. -/
+theorem exists_encard_lt_eq {s : Set ℝ} (hs : s.Finite) {k : ℕ} (hk : (k : ℕ∞) < s.encard) :
+    ∃ l ∈ s, {e | e ∈ s ∧ e < l}.encard = k := by
+  induction k generalizing s with
+  | zero =>
+    obtain ⟨m, hm, hmin⟩ := Set.exists_min_image s id hs
+      (Set.encard_pos.1 (by simpa using hk))
+    refine ⟨m, hm, ?_⟩
+    rw [Nat.cast_zero, encard_eq_zero, eq_empty_iff_forall_notMem]
+    exact fun e ⟨he, hlt⟩ ↦ absurd (hmin e he) (not_le.2 hlt)
+  | succ k ih =>
+    have hne : s.Nonempty := Set.encard_pos.1 (pos_of_gt hk)
+    obtain ⟨m, hm, hmin⟩ := Set.exists_min_image s id hs hne
+    have h1 := Set.encard_sdiff_singleton_add_one hm
+    have hk' : (k : ℕ∞) < (s \ {m}).encard := by
+      rw [← h1, Nat.cast_succ] at hk
+      exact (ENat.add_lt_add_iff_right ENat.one_ne_top).1 hk
+    obtain ⟨l, ⟨hl, hlm⟩, hcount⟩ := ih hs.sdiff hk'
+    have hml : m < l := lt_of_le_of_ne (hmin l hl) (fun h ↦ hlm h.symm)
+    refine ⟨l, hl, ?_⟩
+    have e : {e | e ∈ s ∧ e < l} = {e | e ∈ s \ {m} ∧ e < l} ∪ {m} := by
+      ext e
+      constructor
+      · rintro ⟨he, hel⟩
+        by_cases hem : e = m
+        · exact Or.inr hem
+        · exact Or.inl ⟨⟨he, hem⟩, hel⟩
+      · rintro (⟨⟨he, -⟩, hel⟩ | rfl)
+        · exact ⟨he, hel⟩
+        · exact ⟨hm, hml⟩
+    rw [e, encard_union_eq, hcount, encard_singleton, Nat.cast_succ]
+    rw [disjoint_singleton_right]
+    exact fun h ↦ h.1.2 rfl
+
 /-- **Theorem 4.104.** Let `λ*_1 < ⋯ < λ*_k` be the first `k` eigenvalues of (4.52), with
 eigenfunctions `x*_ν`, `‖x*_ν^σ‖ = 1`. If `y ∈ 𝔻`, `R_a(y) = 0`, `y(b) = 0`, `y^σ ≠ 0` and
 `y^σ ⊥ x*_ν^σ` for `ν ≤ k`, then (4.52) has a `(k+1)`-st eigenvalue `λ*_{k+1} ≤ R(y)`. -/
@@ -1052,7 +1121,52 @@ theorem dirichlet_le_rayleigh {k : ℕ} {ls : Fin k → ℝ} {xs : Fin k → ℝ
     (hya : P.Ra y = 0) (hyb : y P.b = 0) (hy0 : P.norm (fun t ↦ y (T.σ t)) ≠ 0)
     (horth : ∀ i, P.inner (fun t ↦ y (T.σ t)) (fun t ↦ xs i (T.σ t)) = 0) :
     ∃ l, P.dirichlet.IsKthEigenvalue k l ∧ l ≤ P.rayleigh y := by
-  sorry
+  classical
+  have hinj : Function.Injective ls := fun i j h ↦ by
+    have h1 := P.dirichlet.eigCount_of_isKth (hls i)
+    rw [h, P.dirichlet.eigCount_of_isKth (hls j)] at h1
+    exact Fin.ext (by exact_mod_cast h1.symm)
+  have hon := P.dirichlet.orthonormal_eigen hinj hxs hnorm
+  have main : ∀ lam, P.dirichlet.eigCount lam = k → lam ≤ P.rayleigh y := by
+    intro lam hlam
+    have hlt : ∀ i, ls i < lam := by
+      intro i
+      by_contra h
+      push Not at h
+      have := P.dirichlet.eigCount_mono h
+      rw [hlam, P.dirichlet.eigCount_of_isKth (hls i)] at this
+      norm_cast at this
+      omega
+    have hn : (P.genZeros (P.sol lam)).encard = k := (P.zeroCount_eq lam).trans hlam
+    refine P.le_rayleigh hy hy0 (P.picone_bound (c := 1) (d := 0) (fun i ↦ (hxs i).1) hon
+      (fun i ↦ (hxs i).2.1) (by norm_num) (fun i ↦ (hxs i).2.2.1) (Or.inl rfl) hlt hn hy hya
+      (by rw [hyb]; ring) horth)
+  obtain ⟨ν₀, hν₀⟩ : ∃ ν, P.dirichlet.eigCount ν = k := by
+    rcases k with _ | m
+    · exact P.dirichlet.eigCount_atBot.exists
+    · obtain ⟨ν, hν⟩ := (P.dirichlet.eigCount_local (ls (Fin.last m))).2.exists
+      refine ⟨ν, ?_⟩
+      rw [hν, P.dirichlet.eigCount_of_isKth (hls _), ite_eq_left (hls _).1]
+      simp
+  set r := P.rayleigh y
+  set F := {e | P.dirichlet.IsEigenvalue e ∧ e ≤ r + 1}
+  have hF : F.Finite := P.dirichlet.finite_eigenvalues_le (r + 1)
+  have hk : (k : ℕ∞) < F.encard := by
+    by_contra h
+    push Not at h
+    have h1 : P.dirichlet.eigCount (r + 1) ≤ k :=
+      (encard_le_encard (s := {e | P.dirichlet.IsEigenvalue e ∧ e < r + 1}) (t := F)
+        fun e he ↦ ⟨he.1, he.2.le⟩).trans h
+    have h2 : (k : ℕ∞) ≤ P.dirichlet.eigCount (r + 1) :=
+      hν₀ ▸ P.dirichlet.eigCount_mono (by linarith [main ν₀ hν₀])
+    linarith [main _ (le_antisymm h1 h2)]
+  obtain ⟨l, ⟨hlE, hlr⟩, hcount⟩ := exists_encard_lt_eq hF hk
+  have hcl : P.dirichlet.eigCount l = k := by
+    rw [← hcount, eigCount]
+    congr 1
+    ext e
+    exact ⟨fun ⟨he, hel⟩ ↦ ⟨⟨he, hel.le.trans hlr⟩, hel⟩, fun ⟨⟨he, _⟩, hel⟩ ↦ ⟨he, hel⟩⟩
+  exact ⟨l, ⟨hlE, hcl⟩, main l hcl⟩
 
 /-- **Theorem 4.105.** The number of eigenvalues of (4.51) is
 `|[a, b]| - def(β - αμ(ρ(a))) - def δ`. -/
@@ -1061,20 +1175,6 @@ theorem encard_eigenvalues :
       {t | t ∈ T ∧ P.a ≤ t ∧ t ≤ P.b}.encard - defect (P.β - P.α * T.μ (T.ρ P.a)) -
         defect P.δ := by
   sorry
-
-/-- **Theorem 4.106** (first part). The eigenvalues of (4.51) can be arranged as
-`-∞ < λ₁ < λ₂ < ⋯`: there are finitely many below any bound. -/
-theorem finite_eigenvalues_le (l : ℝ) : {lam | P.IsEigenvalue lam ∧ lam ≤ l}.Finite := by
-  obtain ⟨L, hL⟩ := P.exists_lower_bound
-  have hc : IsCompact ({ν | P.IsEigenvalue ν} ∩ Icc L l) :=
-    isCompact_Icc.inter_left P.isClosed_eigenvalues
-  have hd : IsDiscrete ({ν | P.IsEigenvalue ν} ∩ Icc L l) := by
-    rw [isDiscrete_iff_discreteTopology, discreteTopology_subtype_iff]
-    intro x _
-    rw [inf_principal_eq_bot]
-    filter_upwards [P.isolated x] with y hy
-    exact fun h ↦ hy h.1
-  exact (hc.finite hd).subset fun ν ⟨h1, h2⟩ ↦ ⟨h1, (hL ν h1).le, h2⟩
 
 /-- **Theorem 4.106** (oscillation theorem). An eigenfunction for `λ_{k+1}` has exactly `k`
 generalized zeros in the open interval `(a, b)`. -/
@@ -1122,7 +1222,36 @@ theorem rayleigh_principle {k : ℕ} {ls : Fin (k + 1) → ℝ} {xs : Fin (k + 1
       ∀ y, IsInD T 1 y → P.Ra y = 0 → P.Rb y = 0 → P.norm (fun t ↦ y (T.σ t)) ≠ 0 →
         (∀ i : Fin k, P.inner (fun t ↦ y (T.σ t)) (fun t ↦ xs i.castSucc (T.σ t)) = 0) →
         ls (Fin.last k) ≤ P.rayleigh y := by
-  sorry
+  classical
+  have hinj : Function.Injective ls := fun i j h ↦ by
+    have h1 := P.eigCount_of_isKth (hls i)
+    rw [h, P.eigCount_of_isKth (hls j)] at h1
+    exact Fin.ext (by exact_mod_cast h1.symm)
+  set lam := ls (Fin.last k)
+  have hx := hxs (Fin.last k)
+  constructor
+  · have hN := P.inner_self_of_norm (hnorm (Fin.last k))
+    have hL : P.inner (L T 1 P.q (xs (Fin.last k))) (fun t ↦ xs (Fin.last k) (T.σ t)) =
+        -lam * P.inner (fun t ↦ xs (Fin.last k) (T.σ t)) (fun t ↦ xs (Fin.last k) (T.σ t)) := by
+      unfold inner
+      rw [← T.deltaIntegral_const_mul]
+      refine deltaIntegral_congr_Ico P.rho_a_lt_b.le fun t ht _ h2 ↦ ?_
+      rw [P.L_eq_of_isSolution hx.1 (P.mem_kappa2_of_lt_b ht h2)]
+      ring
+    rw [rayleigh, hL, hN, norm, hN, Real.sqrt_one]
+    ring
+  · intro y hy hya hyb hy0 horth
+    have hon := P.orthonormal_eigen (hinj.comp (Fin.castSucc_injective k))
+      (fun i ↦ hxs i.castSucc) (fun i ↦ hnorm i.castSucc)
+    have hlt : ∀ i : Fin k, ls i.castSucc < lam := fun i ↦
+      P.lt_of_isKth (hls i.castSucc) (hls (Fin.last k)) (Fin.castSucc_lt_last i)
+    have hn : (P.genZeros (P.sol lam)).encard = k := by
+      rw [← zeroCount, P.zeroCount_eq, ← eigCount, ← P.eigCount_eq_of_isEigenvalue (hls _).1,
+        P.eigCount_of_isKth (hls _), Fin.val_last]
+    refine P.le_rayleigh hy hy0 (P.picone_bound (c := P.γ) (d := P.δ)
+      (fun i ↦ (hxs i.castSucc).1) hon (fun i ↦ (hxs i.castSucc).2.1) P.cd_ne_zero
+      (fun i ↦ (hxs i.castSucc).2.2.1) (Or.inr ((P.isEigenvalue_iff lam).1 (hls _).1)) hlt hn
+      hy hya hyb horth)
 
 end SLProblem
 
