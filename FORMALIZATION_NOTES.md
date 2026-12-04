@@ -151,12 +151,33 @@ printed page.
 20. **Theorem 4.80.** `G(t, s) < 0` fails when `σ(s) = σ²(b)` (e.g. `T = {0, 1} ∪ [2, 3]`,
     `a = 0`, `b = 2`, `s = 1`, `x^ΔΔ = 0`: `G(1, 1) = 0` by Corollary 4.76). We prove `G ≤ 0` on
     `[a, σ²(b)] × [a, b]` and `G < 0` under the extra hypothesis `σ(s) < σ²(b)`
-    (`BPCh4.greenFun_conjugate_neg`).
+    (`BPCh4.greenFun_conjugate_neg`). The theorem also needs `a < σ²(b)` (found while proving
+    it): for `a = σ²(b)` the equation is vacuously disconjugate on `[a, a]`, but the conjugate
+    problem `x(a) = x(σ²(b)) = 0` has the nontrivial solution with `x(a) = 0`, `x^Δ(a) = 1`.
+    Theorem 4.81 holds without it (for `a = σ²(b)` it only says `u(a) ≥ v(a)`).
 
 21. **Theorem 4.81 and Corollary 4.86**: inequalities as in the text extract of Corollary 4.86
     (`Lu ≤ Lv`, `u ≥ v` at the boundary ⇒ `u ≥ v`). **Definition 4.85**: a generalized zero of
     `x^Δ` is `x^Δ(t) = 0` or a sign change of `x^Δ` between `ρ(t)` and `t`; the second zero
     `t₂ ∈ [a, σ(b)]` follows the first (`t₁ ≤ t₂`). The book omits the proof of Corollary 4.86.
+    Our proof: the solution `ψ` with `ψ(σ(b)) = 1`, `ψ^Δ(σ(b)) = 0` has no generalized zero in
+    `[a, σ²(b)]` (a zero `t₁ ≤ σ(b)` is followed by the zero `σ(b)` of `ψ^Δ`; at `σ²(b)` we have
+    `ψ(σ²(b)) = ψ(σ(b)) = 1`), hence `ψ > 0` there; the solution `φ` with `φ(a) = 0`,
+    `φ^Δ(a) = 1` satisfies `φ/ψ = p(a) ψ(a) ∫_a^t Δs / (p ψ ψ^σ) > 0` on `(a, σ²(b)]`, and
+    `φ^Δ(σ(b)) > 0` because `p W(φ, ψ)` is constant. Green's function (4.39) built from `φ`, `ψ`
+    is then `≤ 0`, and the proof of Theorem 4.81 applies.
+
+32. **Green's functions (Definition before Theorem 4.70).** The book's `x(t) = ∫_a^{σ(b)}
+    G(t, s) h(s) Δs` is a function on `[a, σ²(b)]`. Read as a function on all of `T`, it is in
+    general not a solution near the end points: for `T = ℝ` it solves `Lx = 0` for `t > b`, so
+    `(p x')'` jumps by `h(b)` at `b`. `BPCh4.IsGreenFunction` therefore asks that `x` agree on
+    `[a, σ²(b)]` with a solution of `Lx = h` on `T` satisfying the boundary conditions (the
+    scaffold asked that `x` itself solve `Lx = h` on `[a, b]`, which is false). The proof of
+    Theorem 4.70 avoids differentiating under the integral: with the fundamental system `u`, `v`
+    at `a`, `U(·, s) = U(a, s) u + U^Δ(a, s) v`, where Cramer's rule expresses `U(a, s)`,
+    `U^Δ(a, s)` through `u(σ(s))`, `v(σ(s))`, and `x` is `u ∫ ⋯ + v ∫ ⋯` plus the variation of
+    constants solution. Exercise 4.72 is stated without the boundary conditions, which do not
+    enter it.
 
 22. **Periodic problems (Theorems 4.88, 4.89)** are stated with `a = 0`: the book's boundary
     points `a + σ²(T)`, `a + σ(T)` and the integral over `[a, σ(T))` agree only for `a = 0`

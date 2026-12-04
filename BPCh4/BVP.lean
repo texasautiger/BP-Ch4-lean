@@ -5,6 +5,7 @@ Authors: John M. Davis
 -/
 import BPCh4.Cauchy
 import BPCh4.Disconjugacy
+import BPCh4.Factorization
 
 /-!
 # Boundary value problems and Green's functions (Bohner & Peterson, §4.4)
@@ -16,8 +17,11 @@ We consider (4.34) `Lx = 0`, `αx(a) - βx^Δ(a) = 0`, `γx(σ²(b)) + δx^Δ(σ
 
 * `BPCh4.HasOnlyTrivialSolution T p q B₁ B₂`: the homogeneous problem `Lx = 0`, `B₁ x = 0`,
   `B₂ x = 0` has only the trivial solution.
-* `BPCh4.IsGreenFunction T p q a b B₁ B₂ G`: `x(t) = ∫_a^{σ(b)} G(t, s) h(s) Δs` solves
-  `Lx = h` on `[a, b]`, `B₁ x = B₂ x = 0` for every `h ∈ C_rd`.
+* `BPCh4.IsGreenFunction T p q a b B₁ B₂ G`: for every `h ∈ C_rd`,
+  `x(t) = ∫_a^{σ(b)} G(t, s) h(s) Δs` agrees on `[a, σ²(b)]` with a solution of `Lx = h`,
+  `B₁ x = B₂ x = 0`.
+* `BPCh4.endBC T a b c₁ c₂ c₃ c₄`: the boundary operator
+  `c₁ x(a) + c₂ x^Δ(a) + c₃ x(σ²(b)) + c₄ x^Δ(σ(b))`.
 * `BPCh4.greenFun K U`: `G(t, s) = U(t, s)` for `t ≤ s`, `U(t, s) + K(t, s)` for `t ≥ σ(s)`.
 * `BPCh4.IsDisfocalOn T p q a b` (Definition 4.85).
 
@@ -36,20 +40,28 @@ We consider (4.34) `Lx = 0`, `αx(a) - βx^Δ(a) = 0`, `γx(σ²(b)) + δx^Δ(σ
 
 ## Implementation notes
 
-* Boundary conditions are given as maps `B : (ℝ → ℝ) → ℝ`.
+* Boundary conditions are given as maps `B : (ℝ → ℝ) → ℝ`. All of them are of the form
+  `BPCh4.endBC`, and the general results (`BPCh4.hasOnlyTrivial_endBC_iff`,
+  `BPCh4.exists_endBC`, `BPCh4.eq_of_endBC`, `BPCh4.isGreenFunction_endBC`) are proved for
+  `endBC`.
+* `x(t) = ∫_a^{σ(b)} G(t, s) h(s) Δs` is only meaningful on `[a, σ²(b)]`: on `T = ℝ` it solves
+  `Lx = 0` for `t > b`, so `(p x')'` jumps at `b`. Hence `IsGreenFunction` asks for a solution
+  on `T` that agrees with it on `[a, σ²(b)]`.
 * Theorem 4.73: the symmetry is `G(σ(t), s) = G(σ(s), t)` for `s, t ∈ [a, b]`. The text extract
   reads `G(t, σ(s)) = G(σ(s), t)`, which fails already on `T = ℤ`; the proof's own formula
   (4.39) gives the version stated here.
 * Theorem 4.80: strict negativity `G(t, s) < 0` for `t ∈ (a, σ²(b))`, `s ∈ (a, b)` fails when
   `σ(s) = σ²(b)` (e.g. `T = {0, 1} ∪ [2, 3]`, `a = 0`, `b = 2`, `s = 1`, `x^ΔΔ = 0`: then
   `G(1, 1) = 0` by Corollary 4.76). We add the hypothesis `σ(s) < σ²(b)`; `G ≤ 0` holds on the
-  whole square.
+  whole square. It also needs `a < σ²(b)`: for `a = σ²(b)` the conjugate problem has nontrivial
+  solutions.
 * Theorem 4.81 and Corollary 4.86 are stated with the inequalities of the text extract of
   Corollary 4.86: `Lu ≤ Lv`, `u ≥ v` at the boundary ⇒ `u ≥ v`.
 * Definition 4.85: a generalized zero of `x^Δ` at `t` means `x^Δ(t) = 0` or `t` is
   left-scattered and `x^Δ(ρ(t)) x^Δ(t) < 0`. The disfocality condition is stated for a
   generalized zero `t₁ ∈ [a, σ²(b)]` of `x` followed by (`t₁ ≤ t₂`) a generalized zero
-  `t₂ ∈ [a, σ(b)]` of `x^Δ`. The book omits the proof of Corollary 4.86.
+  `t₂ ∈ [a, σ(b)]` of `x^Δ`. The book omits the proof of Corollary 4.86; ours is in
+  `FORMALIZATION_NOTES.md`.
 -/
 
 open Set Filter Topology
@@ -557,6 +569,135 @@ theorem L_eq_of_isolated {p q f : ℝ → ℝ} (hiso : ∀ t ∈ T, T.IsIsolated
   simp only [L, deltaDeriv_of_isolated (hiso t ht), quasiDeriv,
     deltaDeriv_of_isolated (hiso _ (T.sigma_mem ht))]
 
+/-- The Cauchy function in terms of two solutions with nonzero Lagrange bracket (4.15). -/
+theorem cauchy_eq_of_pair {p q φ ψ : ℝ → ℝ} {K : ℝ → ℝ → ℝ} (hyp : SelfAdjointHyp T p q)
+    (hK : IsCauchyFunction T p q K) (hφ : IsSolution T p q 0 φ) (hψ : IsSolution T p q 0 ψ)
+    {a : ℝ} (ha : a ∈ T.kappa) (hc : lagrangeBracket T p φ ψ a ≠ 0) {s t : ℝ}
+    (hs : s ∈ T.kappa) (ht : t ∈ T) (hst : s ∈ kappa2 T ∨ T.σ s ≤ t) :
+    K t s = (φ (T.σ s) * ψ t - ψ (T.σ s) * φ t) / lagrangeBracket T p φ ψ a := by
+  have hWne : ∀ t ∈ T.kappa, wronskian T φ ψ t ≠ 0 := fun t ht h0 ↦ by
+    have := lagrangeBracket_const hyp hφ hψ ha ht
+    simp only [lagrangeBracket] at this
+    rw [h0, mul_zero] at this
+    exact hc this.symm
+  rw [hK.eq_cauchyFormula hyp hφ hψ hWne hs ht hst, cauchyFormula]
+  congr 1
+  exact lagrangeBracket_const hyp hφ hψ ha hs
+
+/-- `∫_a^b f ≥ 0` if `f ≥ 0` on `T ∩ [a, b)`. -/
+theorem deltaIntegral_nonneg_of_nonneg {f : ℝ → ℝ} {a b : ℝ} (hab : a ≤ b)
+    (h : ∀ t ∈ T, a ≤ t → t < b → 0 ≤ f t) : 0 ≤ T.deltaIntegral f a b := by
+  rw [T.deltaIntegral_of_le f hab]
+  refine MeasureTheory.setIntegral_nonneg_of_ae_restrict ?_
+  filter_upwards [MeasureTheory.ae_restrict_of_ae T.ae_mem_deltaMeasure,
+    MeasureTheory.ae_restrict_mem measurableSet_Ico] with t ht htI
+  exact h t ht htI.1 htI.2
+
+/-- The sign of the kernel (4.39) when `p W(φ, ψ) < 0` and `φ, ψ ≥ 0`. -/
+theorem phi_psi_kernel_nonpos {φ ψ : ℝ → ℝ} {c t s : ℝ} (hc : c < 0) (hφ : 0 ≤ φ t)
+    (hψ : 0 ≤ ψ t) (hφσ : 0 ≤ φ (T.σ s)) (hψσ : 0 ≤ ψ (T.σ s)) :
+    (if t ≤ s then φ t * ψ (T.σ s) / c else ψ t * φ (T.σ s) / c) ≤ 0 := by
+  split_ifs
+  · exact div_nonpos_iff.mpr (Or.inl ⟨mul_nonneg hφ hψσ, hc.le⟩)
+  · exact div_nonpos_iff.mpr (Or.inl ⟨mul_nonneg hψ hφσ, hc.le⟩)
+
+/-- Comparison via a Green's function: if `G ≤ 0`, `Lw = h ≤ 0` on `[a, b]` and the boundary
+values of `w` are those of `k₁ ψ + k₂ φ` with `k₁, k₂ ≥ 0` and `φ, ψ ≥ 0`, then `w ≥ 0` on
+`[a, σ²(b)]`. -/
+theorem nonneg_of_isGreenFunction {p q h w φ ψ : ℝ → ℝ} {G : ℝ → ℝ → ℝ}
+    (hyp : SelfAdjointHyp T p q) (hh : T.IsRdContinuous h)
+    {a b c₁ c₂ c₃ c₄ d₁ d₂ d₃ d₄ : ℝ} (ha : a ∈ T.kappa) (hb : b ∈ kappa2 T) (hab : a ≤ b)
+    (htriv : HasOnlyTrivialSolution T p q (endBC T a b c₁ c₂ c₃ c₄) (endBC T a b d₁ d₂ d₃ d₄))
+    (hG : IsGreenFunction T p q a b (endBC T a b c₁ c₂ c₃ c₄) (endBC T a b d₁ d₂ d₃ d₄) G)
+    (hGn : ∀ t ∈ T, a ≤ t → t ≤ T.σ (T.σ b) → ∀ s ∈ T, a ≤ s → s ≤ b → G t s ≤ 0)
+    (hhn : ∀ s ∈ T, a ≤ s → s ≤ b → h s ≤ 0) (hw : IsSolution T p q h w)
+    (hφ : IsSolution T p q 0 φ) (hψ : IsSolution T p q 0 ψ)
+    (hφn : ∀ t ∈ T, a ≤ t → t ≤ T.σ (T.σ b) → 0 ≤ φ t)
+    (hψn : ∀ t ∈ T, a ≤ t → t ≤ T.σ (T.σ b) → 0 ≤ ψ t) {k₁ k₂ : ℝ} (hk₁ : 0 ≤ k₁)
+    (hk₂ : 0 ≤ k₂)
+    (h1 : endBC T a b c₁ c₂ c₃ c₄ w =
+      k₁ * endBC T a b c₁ c₂ c₃ c₄ ψ + k₂ * endBC T a b c₁ c₂ c₃ c₄ φ)
+    (h2 : endBC T a b d₁ d₂ d₃ d₄ w =
+      k₁ * endBC T a b d₁ d₂ d₃ d₄ ψ + k₂ * endBC T a b d₁ d₂ d₃ d₄ φ) :
+    ∀ t ∈ T, a ≤ t → t ≤ T.σ (T.σ b) → 0 ≤ w t := by
+  obtain ⟨y, hy, hy1, hy2, hyG⟩ := hG h hh
+  have hz := hy.add_homogeneous (hψ.linear_comb hφ k₁ k₂)
+  have hcomb := hψ.1.linear_comb hφ.1 k₁ k₂
+  have e := eq_of_endBC hyp hh ha hb hab htriv hz (hw.isSolutionOn hb)
+    (by
+      rw [endBC_add hy.1 hcomb ha hb, endBC_comb (z := fun s ↦ k₁ * ψ s + k₂ * φ s) (c := k₁)
+        (d := k₂) hψ.1 hφ.1 ha hb _ _ _ _ (fun s _ ↦ rfl), hy1, h1]
+      ring)
+    (by
+      rw [endBC_add hy.1 hcomb ha hb, endBC_comb (z := fun s ↦ k₁ * ψ s + k₂ * φ s) (c := k₁)
+        (d := k₂) hψ.1 hφ.1 ha hb _ _ _ _ (fun s _ ↦ rfl), hy2, h2]
+      ring)
+  intro t ht hat htb
+  rw [e t ht hat htb, hyG t ht hat htb]
+  have hI : 0 ≤ T.deltaIntegral (fun s ↦ G t s * h s) a (T.σ b) :=
+    deltaIntegral_nonneg_of_nonneg (hab.trans (T.le_sigma b)) fun s hs h3 h4 ↦ by
+      have hsb : s ≤ b := le_of_not_gt fun hlt ↦ (not_lt.mpr (T.sigma_le_of_lt hs hlt)) h4
+      exact mul_nonneg_of_nonpos_of_nonpos (hGn t ht hat htb s hs h3 hsb) (hhn s hs h3 hsb)
+  have := mul_nonneg hk₁ (hψn t ht hat htb)
+  have := mul_nonneg hk₂ (hφn t ht hat htb)
+  linarith
+
+/-- `Lw = Lu - Lv` with `w = u - v` as a solution with rd-continuous right-hand side. -/
+theorem exists_isSolution_sub {p q u v : ℝ → ℝ} (hyp : SelfAdjointHyp T p q) (hu : IsInD T p u)
+    (hv : IsInD T p v) :
+    ∃ h, T.IsRdContinuous h ∧ IsSolution T p q h (fun t ↦ 1 * u t + -1 * v t) ∧
+      ∀ t ∈ kappa2 T, h t = L T p q u t - L T p q v t := by
+  have hw := hu.linear_comb hv 1 (-1)
+  obtain ⟨g, hg, hgL⟩ := hw.4
+  refine ⟨fun t ↦ g t + q t * (1 * u (T.σ t) + -1 * v (T.σ t)),
+    hg.add (hyp.rdContinuous_q.mul (IsRdContinuous.of_continuousOn hw.continuousOn).sigmaComp),
+    ⟨hw, fun t ht ↦ ?_⟩, fun t ht ↦ ?_⟩
+  · simp only [L]
+    rw [hgL t ht]
+  · beta_reduce
+    rw [← hgL t ht]
+    have := L_linear_comb (q := q) hu hv 1 (-1) ht
+    simp only [L] at this ⊢
+    linarith
+
+/-- A continuous function without generalized zeros in `[a, B]` that is positive at `B` is
+positive on `[a, B]` (`p > 0`). -/
+theorem pos_of_no_genZero {p x : ℝ → ℝ} (hp : ∀ t ∈ T, 0 < p t)
+    (hx : ContinuousOn x (T : Set ℝ)) {a B : ℝ} (hB : B ∈ T) (hxB : 0 < x B)
+    (hz : ∀ t, ¬IsGenZeroIn T p x a B t) : ∀ t ∈ T, a ≤ t → t ≤ B → 0 < x t := by
+  have key : ∀ t ∈ T, t ≤ B → a ≤ t → 0 < x t := by
+    refine T.induction_left hB (fun _ ↦ hxB) ?_ ?_ ?_
+    · intro t ht htB hls hS hρa
+      have hρT := T.rho_mem ht
+      have hat : a ≤ t := hρa.trans (T.rho_le t)
+      have hxt := hS hat
+      by_contra hle
+      rw [not_lt] at hle
+      rcases hle.lt_or_eq with hneg | hzero
+      · refine hz t ⟨ht, hat, htB, Or.inr ⟨hρa.trans_lt hls.2, hls, ?_⟩⟩
+        have := mul_pos (hp _ hρT) hxt
+        nlinarith
+      · exact hz _ ⟨hρT, hρa, (T.rho_le t).trans htB, Or.inl hzero⟩
+    · intro t ht _ _ hS
+      by_cases hat : a ≤ t
+      · have hev : ∀ᶠ s in 𝓝[(T : Set ℝ)] t, 0 < x s :=
+          (hx t ht).eventually (lt_mem_nhds (hS hat))
+        rw [eventually_nhdsWithin_iff, Metric.eventually_nhds_iff] at hev
+        obtain ⟨δ, hδ, hball⟩ := hev
+        exact ⟨δ, hδ, fun s hs hts hst _ ↦
+          hball (by rw [Real.dist_eq, abs_of_neg (by linarith)]; linarith) hs⟩
+      · exact ⟨1, one_pos, fun s _ _ hst has ↦ absurd (has.trans hst.le) hat⟩
+    · intro t ht htB hrd hnext hat
+      have := (T.isRightDense_iff_nhdsWithin_Ioi_neBot ht).mp hrd
+      have hge : 0 ≤ x t := by
+        refine ge_of_tendsto ((hx t ht).tendsto.mono_left
+          (nhdsWithin_mono t (inter_subset_left : (T : Set ℝ) ∩ Ioi t ⊆ T))) ?_
+        filter_upwards [nhdsWithin_le_nhds (Iio_mem_nhds htB), self_mem_nhdsWithin]
+          with s hs1 hs2
+        exact (hnext s hs2.1 hs2.2 hs1.le (hat.trans (le_of_lt hs2.2))).le
+      exact lt_of_le_of_ne hge fun h ↦ hz t ⟨ht, hat, htB.le, Or.inl h.symm⟩
+  exact fun t ht h1 h2 ↦ key t ht h2 h1
+
 /-- **Theorem 4.67.** If the homogeneous problem (4.34) has only the trivial solution, then for
 `h ∈ C_rd` and constants `A, B` the problem (4.35) `Lx = h`, `αx(a) - βx^Δ(a) = A`,
 `γx(σ²(b)) + δx^Δ(σ(b)) = B` has a solution, unique on `[a, σ²(b)]`. -/
@@ -577,7 +718,7 @@ theorem bvp_existsUnique {p q h : ℝ → ℝ} (hyp : SelfAdjointHyp T p q) (hh 
 /-- **Exercise 4.69.** For `q = 0`, (4.34) has only the trivial solution if and only if
 `D = αγ ∫_a^{σ²(b)} Δs / p(s) + βγ / p(a) + αδ / p(σ(b)) ≠ 0`. -/
 theorem hasOnlyTrivial_q_zero_iff {p : ℝ → ℝ} (hyp : SelfAdjointHyp T p 0) {a b α β γ δ : ℝ}
-    (ha : a ∈ T.kappa) (hb : b ∈ kappa2 T) (hab : a ≤ b) :
+    (ha : a ∈ T.kappa) (hb : b ∈ kappa2 T) (_hab : a ≤ b) :
     HasOnlyTrivialSolution T p 0 (bcLeft T α β a) (bcRight T γ δ b) ↔
       α * γ * T.deltaIntegral (fun s ↦ 1 / p s) a (T.σ (T.σ b)) + β * γ / p a +
         α * δ / p (T.σ b) ≠ 0 := by
@@ -641,7 +782,7 @@ theorem isGreenFunction_greenFun {p q : ℝ → ℝ} {K U : ℝ → ℝ → ℝ}
 
 /-- **Exercise 4.71** (jump condition). At a right-dense `s ∈ (a, σ²(b))`,
 `G^Δ(s⁺, s) - G^Δ(s⁻, s) = 1 / p(s)`, i.e. `V^Δ(s, s) - U^Δ(s, s) = 1 / p(s)`. -/
-theorem greenFun_jump {p q : ℝ → ℝ} {K U : ℝ → ℝ → ℝ} (hyp : SelfAdjointHyp T p q)
+theorem greenFun_jump {p q : ℝ → ℝ} {K U : ℝ → ℝ → ℝ} (_hyp : SelfAdjointHyp T p q)
     (hK : IsCauchyFunction T p q K) {s : ℝ} (hs : s ∈ T.kappa) (hσ : T.σ s = s)
     (hU : IsSolution T p q 0 (fun t ↦ U t s)) :
     T.deltaDeriv (fun t ↦ U t s + K t s) s - T.deltaDeriv (fun t ↦ U t s) s = 1 / p s := by
@@ -656,10 +797,10 @@ theorem greenFun_jump {p q : ℝ → ℝ} {K U : ℝ → ℝ → ℝ} (hyp : Sel
 /-- **Exercise 4.72.** If every point of `T` is isolated, then Green's function of
 Theorem 4.70 satisfies `L G(·, s)(t) = δ_{ts} / μ(t)` for `s, t ∈ [a, b]`. -/
 theorem L_greenFun_isolated {p q : ℝ → ℝ} {K U : ℝ → ℝ → ℝ} (hyp : SelfAdjointHyp T p q)
-    (hiso : ∀ t ∈ T, T.IsIsolated t) {a b α β γ δ : ℝ} (ha : a ∈ T.kappa) (hb : b ∈ kappa2 T)
-    (hab : a ≤ b) (hK : IsCauchyFunction T p q K)
+    (hiso : ∀ t ∈ T, T.IsIsolated t) {a b : ℝ} (_ha : a ∈ T.kappa) (hb : b ∈ kappa2 T)
+    (_hab : a ≤ b) (hK : IsCauchyFunction T p q K)
     (hU : ∀ s ∈ T, a ≤ s → s ≤ b → IsSolution T p q 0 (fun t ↦ U t s)) {s t : ℝ} (hs : s ∈ T)
-    (has : a ≤ s) (hsb : s ≤ b) (ht : t ∈ T) (hat : a ≤ t) (htb : t ≤ b) :
+    (has : a ≤ s) (hsb : s ≤ b) (ht : t ∈ T) (_hat : a ≤ t) (htb : t ≤ b) :
     L T p q (fun r ↦ greenFun K U r s) t = if t = s then 1 / T.μ t else 0 := by
   have hsκ : s ∈ T.kappa := mem_kappa_of_le hs hb.1 hsb
   have htκ2 : t ∈ kappa2 T := mem_kappa2_of_le ht hb htb
@@ -937,20 +1078,80 @@ theorem isGreenFunction_conjugate_one {a b : ℝ} (ha : a ∈ T.kappa) (hb : b �
     refine ⟨x, hx, hx0, by rw [← heq]; exact hx0, fun t _ hat htb ↦ ?_⟩
     rw [le_antisymm (htb.trans heq.symm.le) hat, hx0, hσb, T.deltaIntegral_self]
 
-/-- **Theorem 4.80.** Let `p > 0` and let (4.1) be disconjugate on `[a, σ²(b)]`. Then the
+/-- **Theorem 4.80.** Let `p > 0`, `a < σ²(b)`, and let (4.1) be disconjugate on `[a, σ²(b)]`. Then the
 conjugate problem (4.40) has only the trivial solution, and its Green's function (Corollary 4.74)
 satisfies `G ≤ 0` on `[a, σ²(b)] × [a, b]`, and `G(t, s) < 0` for `t ∈ (a, σ²(b))`,
 `s ∈ (a, b)` with `σ(s) < σ²(b)`. -/
 theorem greenFun_conjugate_neg {p q : ℝ → ℝ} {K U : ℝ → ℝ → ℝ} (hyp : SelfAdjointHyp T p q)
     (hp : ∀ t ∈ T, 0 < p t) {a b : ℝ} (ha : a ∈ T.kappa) (hb : b ∈ kappa2 T) (hab : a ≤ b)
-    (hdis : IsDisconjugateOn T p q a (T.σ (T.σ b))) (hK : IsCauchyFunction T p q K)
+    (haσ : a < T.σ (T.σ b)) (hdis : IsDisconjugateOn T p q a (T.σ (T.σ b)))
+    (hK : IsCauchyFunction T p q K)
     (hU : ∀ s ∈ T, a ≤ s → s ≤ b → IsSolution T p q 0 (fun t ↦ U t s) ∧ U a s = 0 ∧
       U (T.σ (T.σ b)) s = -K (T.σ (T.σ b)) s) :
     HasOnlyTrivialSolution T p q (fun x ↦ x a) (fun x ↦ x (T.σ (T.σ b))) ∧
     (∀ t ∈ T, ∀ s ∈ T, a ≤ t → t ≤ T.σ (T.σ b) → a ≤ s → s ≤ b → greenFun K U t s ≤ 0) ∧
     ∀ t ∈ T, ∀ s ∈ T, a < t → t < T.σ (T.σ b) → a < s → s < b → T.σ s < T.σ (T.σ b) →
       greenFun K U t s < 0 := by
-  sorry
+  have haT := T.kappa_subset ha
+  have hbT := T.kappa_subset hb.1
+  have hσbT := T.sigma_mem hbT
+  have hσσT := T.sigma_mem hσbT
+  obtain ⟨φ, ψ, hφ, hψ, hφ0, hφ1, hψB, -, hφpos, hψpos⟩ :=
+    exists_pos_pair_of_disconjugate hyp hp haT hb hab hdis
+  have htriv : HasOnlyTrivialSolution T p q (fun x ↦ x a) (fun x ↦ x (T.σ (T.σ b))) :=
+    fun x hx h1 h2 ↦ hdis x hx ⟨a, _, haσ, ⟨haT, le_rfl, haσ.le, Or.inl h1⟩,
+      ⟨hσσT, haσ.le, le_rfl, Or.inl h2⟩⟩
+  have hc : lagrangeBracket T p φ ψ a = -(p a * ψ a) := by
+    simp only [lagrangeBracket, wronskian]
+    rw [hφ0, hφ1]
+    ring
+  have hcneg : lagrangeBracket T p φ ψ a < 0 := by
+    rw [hc]
+    have := mul_pos (hp a haT) (hψpos a haT le_rfl haσ)
+    linarith
+  set c := lagrangeBracket T p φ ψ a with hcdef
+  have hφn : ∀ t ∈ T, a ≤ t → t ≤ T.σ (T.σ b) → 0 ≤ φ t := fun t ht h1 h2 ↦ by
+    rcases h1.lt_or_eq with h | rfl
+    · exact (hφpos t ht h h2).le
+    · rw [hφ0]
+  have hψn : ∀ t ∈ T, a ≤ t → t ≤ T.σ (T.σ b) → 0 ≤ ψ t := fun t ht h1 h2 ↦ by
+    rcases h2.lt_or_eq with h | rfl
+    · exact (hψpos t ht h1 h).le
+    · rw [hψB]
+  have hKf : ∀ s ∈ T, s ≤ b → ∀ t ∈ T, K t s = (φ (T.σ s) * ψ t - ψ (T.σ s) * φ t) / c :=
+    fun s hs hsb t ht ↦ cauchy_eq_of_pair hyp hK hφ hψ ha hcneg.ne
+      (mem_kappa_of_le hs hb.1 hsb) ht (Or.inl (mem_kappa2_of_le hs hb hsb))
+  have hUf : ∀ s ∈ T, a ≤ s → s ≤ b → ∀ t ∈ T, U t s = φ t * ψ (T.σ s) / c := by
+    intro s hs has hsb
+    obtain ⟨hUs, hU0, hUB⟩ := hU s hs has hsb
+    have hz := htriv _ (hUs.linear_comb hφ 1 (-(ψ (T.σ s) / c)))
+      (by beta_reduce; rw [hU0, hφ0]; ring)
+      (by beta_reduce; rw [hUB, hKf s hs hsb _ hσσT, hψB]; ring)
+    intro t ht
+    linear_combination hz t ht
+  have hGf : ∀ t ∈ T, ∀ s ∈ T, a ≤ s → s ≤ b →
+      greenFun K U t s = if t ≤ s then φ t * ψ (T.σ s) / c else ψ t * φ (T.σ s) / c := by
+    intro t ht s hs has hsb
+    simp only [greenFun]
+    rw [hUf s hs has hsb t ht]
+    split_ifs
+    · rfl
+    · rw [hKf s hs hsb t ht]
+      ring
+  have hσs : ∀ s ∈ T, a ≤ s → s ≤ b → a ≤ T.σ s ∧ T.σ s ≤ T.σ (T.σ b) := fun s hs has hsb ↦
+    ⟨has.trans (T.le_sigma s), (T.sigma_mono hbT hsb).trans (T.le_sigma _)⟩
+  refine ⟨htriv, fun t ht s hs hat htb has hsb ↦ ?_, fun t ht s hs hat htb has hsb hσ ↦ ?_⟩
+  · rw [hGf t ht s hs has hsb]
+    exact phi_psi_kernel_nonpos hcneg (hφn t ht hat htb) (hψn t ht hat htb)
+      (hφn _ (T.sigma_mem hs) (hσs s hs has hsb).1 (hσs s hs has hsb).2)
+      (hψn _ (T.sigma_mem hs) (hσs s hs has hsb).1 (hσs s hs has hsb).2)
+  · rw [hGf t ht s hs has.le hsb.le]
+    split_ifs
+    · exact div_neg_of_pos_of_neg (mul_pos (hφpos t ht hat htb.le)
+        (hψpos _ (T.sigma_mem hs) (hσs s hs has.le hsb.le).1 hσ)) hcneg
+    · exact div_neg_of_pos_of_neg (mul_pos (hψpos t ht hat.le htb)
+        (hφpos _ (T.sigma_mem hs) (has.trans_le (T.le_sigma s)) (hσs s hs has.le hsb.le).2))
+        hcneg
 
 /-- **Theorem 4.81** (comparison theorem for conjugate BVPs). Let `p > 0` and let (4.1) be
 disconjugate on `[a, σ²(b)]`. If `u, v ∈ 𝔻` satisfy `Lu ≤ Lv` on `[a, b]`, `u(a) ≥ v(a)` and
@@ -961,7 +1162,65 @@ theorem comparison_conjugate {p q u v : ℝ → ℝ} (hyp : SelfAdjointHyp T p q
     (hL : ∀ t ∈ T, a ≤ t → t ≤ b → L T p q u t ≤ L T p q v t) (ha' : v a ≤ u a)
     (hb' : v (T.σ (T.σ b)) ≤ u (T.σ (T.σ b))) :
     ∀ t ∈ T, a ≤ t → t ≤ T.σ (T.σ b) → v t ≤ u t := by
-  sorry
+  have haT := T.kappa_subset ha
+  have hbT := T.kappa_subset hb.1
+  have hσbT := T.sigma_mem hbT
+  have hσσT := T.sigma_mem hσbT
+  rcases (hab.trans ((T.le_sigma b).trans (T.le_sigma _))).lt_or_eq with haσ | heq
+  swap
+  · intro t _ h1 h2
+    rw [le_antisymm (h2.trans heq.symm.le) h1]
+    exact ha'
+  obtain ⟨φ, ψ, hφ, hψ, hφ0, hφ1, hψB, hψ1, hφpos, hψpos⟩ :=
+    exists_pos_pair_of_disconjugate hyp hp haT hb hab hdis
+  have htriv : HasOnlyTrivialSolution T p q (bcLeft T 1 0 a) (bcRight T 1 0 b) := by
+    intro x hx h1 h2
+    simp only [bcLeft, bcRight] at h1 h2
+    exact hdis x hx ⟨a, _, haσ, ⟨haT, le_rfl, haσ.le, Or.inl (by linarith)⟩,
+      ⟨hσσT, haσ.le, le_rfl, Or.inl (by linarith)⟩⟩
+  obtain ⟨-, hG⟩ := isGreenFunction_phi_psi hyp ha hb hab htriv hφ hφ0 hφ1 hψ hψB hψ1
+  rw [bcLeft_eq_endBC 1 0 a b, bcRight_eq_endBC 1 0 a b, neg_zero] at hG htriv
+  have hψa := hψpos a haT le_rfl haσ
+  have hφB := hφpos _ hσσT haσ le_rfl
+  have hcneg : lagrangeBracket T p φ ψ a < 0 := by
+    simp only [lagrangeBracket, wronskian]
+    rw [hφ0, hφ1]
+    have := mul_pos (hp a haT) hψa
+    linarith
+  have hφn : ∀ t ∈ T, a ≤ t → t ≤ T.σ (T.σ b) → 0 ≤ φ t := fun t ht h1 h2 ↦ by
+    rcases h1.lt_or_eq with h | rfl
+    · exact (hφpos t ht h h2).le
+    · rw [hφ0]
+  have hψn : ∀ t ∈ T, a ≤ t → t ≤ T.σ (T.σ b) → 0 ≤ ψ t := fun t ht h1 h2 ↦ by
+    rcases h2.lt_or_eq with h | rfl
+    · exact (hψpos t ht h1 h).le
+    · rw [hψB]
+  obtain ⟨h, hh, hw, hhL⟩ := exists_isSolution_sub hyp hu hv
+  have key := nonneg_of_isGreenFunction hyp hh ha hb hab htriv hG
+    (fun t ht hat htb s hs has hsb ↦ phi_psi_kernel_nonpos hcneg (hφn t ht hat htb)
+      (hψn t ht hat htb)
+      (hφn _ (T.sigma_mem hs) (has.trans (T.le_sigma s))
+        ((T.sigma_mono hbT hsb).trans (T.le_sigma _)))
+      (hψn _ (T.sigma_mem hs) (has.trans (T.le_sigma s))
+        ((T.sigma_mono hbT hsb).trans (T.le_sigma _))))
+    (fun s hs has hsb ↦ by
+      rw [hhL s (mem_kappa2_of_le hs hb hsb)]
+      linarith [hL s hs has hsb])
+    hw hφ hψ hφn hψn (k₁ := (1 * u a + -1 * v a) / ψ a)
+    (k₂ := (1 * u (T.σ (T.σ b)) + -1 * v (T.σ (T.σ b))) / φ (T.σ (T.σ b)))
+    (div_nonneg (by linarith) hψa.le) (div_nonneg (by linarith) hφB.le)
+    (by
+      simp only [endBC]
+      rw [hφ0, hψB]
+      field_simp
+      ring)
+    (by
+      simp only [endBC]
+      rw [hφ0, hψB]
+      field_simp
+      ring)
+  intro t ht h1 h2
+  linarith [key t ht h1 h2]
 
 /-- **Corollary 4.82** (Green's function for focal BVPs). Assume (4.43) `Lx = 0`,
 `x(a) = x^Δ(σ(b)) = 0` has only the trivial solution, and for `s ∈ [a, b]` let `U(·, s)` solve
@@ -1054,6 +1313,112 @@ theorem comparison_focal {p q u v : ℝ → ℝ} (hyp : SelfAdjointHyp T p q)
     (hL : ∀ t ∈ T, a ≤ t → t ≤ b → L T p q u t ≤ L T p q v t) (ha' : v a ≤ u a)
     (hb' : T.deltaDeriv v (T.σ b) ≤ T.deltaDeriv u (T.σ b)) :
     ∀ t ∈ T, a ≤ t → t ≤ T.σ (T.σ b) → v t ≤ u t := by
-  sorry
+  have haT := T.kappa_subset ha
+  have hbT := T.kappa_subset hb.1
+  have hσbT := T.sigma_mem hbT
+  have hσσT := T.sigma_mem hσbT
+  have haσb : a ≤ T.σ b := hab.trans (T.le_sigma b)
+  have haσσ : a ≤ T.σ (T.σ b) := haσb.trans (T.le_sigma _)
+  have h0 : T.IsRdContinuous (0 : ℝ → ℝ) := isRdContinuous_const T (0 : ℝ)
+  obtain ⟨φ, hφ, hφ0, hφ1⟩ := exists_isSolution hyp h0 ha 0 1
+  obtain ⟨ψ, hψ, hψσ, hψ1⟩ := exists_isSolution hyp h0 hb.2 1 0
+  have hψB : ψ (T.σ (T.σ b)) = 1 := by
+    have e := (hψ.1.1 _ hb.2).hasDeltaDerivAt.apply_sigma hσbT
+    rw [smul_eq_mul, hψσ, hψ1] at e
+    rw [e]
+    ring
+  -- `ψ` has no generalized zeros in `[a, σ²(b)]`
+  have hψz : ∀ t, ¬IsGenZeroIn T p ψ a (T.σ (T.σ b)) t := by
+    intro t₁ g
+    by_cases h₁ : t₁ ≤ T.σ b
+    · have hz := hdis ψ hψ ⟨t₁, T.σ b, h₁, g, hσbT, haσb, le_rfl, Or.inl hψ1⟩ _ hσσT
+      rw [hψB] at hz
+      exact one_ne_zero hz
+    · have hlt : T.σ b < t₁ := not_le.mp h₁
+      have ht₁ : t₁ = T.σ (T.σ b) := le_antisymm g.2.2.1 (T.sigma_le_of_lt g.1 hlt)
+      have hrs : T.IsRightScattered (T.σ b) := ⟨hσbT, hlt.trans_le ht₁.le⟩
+      obtain ⟨-, -, -, g4 | ⟨-, -, hneg⟩⟩ := g
+      · rw [ht₁, hψB] at g4
+        exact one_ne_zero g4
+      · rw [ht₁, T.rho_sigma_of_isRightScattered hrs, hψσ, hψB] at hneg
+        linarith [hp _ hσbT]
+  have hψpos := pos_of_no_genZero hp hψ.1.continuousOn hσσT (by rw [hψB]; exact one_pos) hψz
+  have hψa := hψpos a haT le_rfl haσσ
+  -- `φ > 0` on `(a, σ²(b)]` by reduction of order
+  have hφpos : ∀ t ∈ T, a < t → t ≤ T.σ (T.σ b) → 0 < φ t := by
+    intro t ht hat htB
+    have hpos : ∀ s ∈ T, a ≤ s → s ≤ t → 0 < ψ s := fun s hs h1 h2 ↦
+      hψpos s hs h1 (h2.trans htB)
+    have e := div_eq_add_mul_integral hyp hp hψ hφ haT ht hat.le hpos
+    have hI := integral_inv_puu_lt hp hyp.rdContinuous_inv_p hψ.1.continuousOn haT haT ht le_rfl
+      hat hpos
+    rw [T.deltaIntegral_self] at hI
+    have hbr : lagrangeBracket T p ψ φ a = p a * ψ a := by
+      simp only [lagrangeBracket, wronskian]
+      rw [hφ0, hφ1]
+      ring
+    rw [hφ0, zero_div, zero_add, hbr] at e
+    have : 0 < φ t / ψ t := by
+      rw [e]
+      exact mul_pos (mul_pos (hp a haT) hψa) hI
+    exact (div_pos_iff_of_pos_right (hpos t ht hat.le le_rfl)).mp this
+  have htriv : HasOnlyTrivialSolution T p q (bcLeft T 1 0 a) (bcRight T 0 1 b) := by
+    intro x hx h1 h2
+    simp only [bcLeft, bcRight] at h1 h2
+    exact hdis x hx ⟨a, T.σ b, haσb, ⟨haT, le_rfl, haσσ, Or.inl (by linarith)⟩, hσbT, haσb,
+      le_rfl, Or.inl (by linarith)⟩
+  obtain ⟨-, hG⟩ := isGreenFunction_phi_psi hyp ha hb hab htriv hφ hφ0 hφ1 hψ hψB
+    (by rw [hψ1, neg_zero])
+  rw [bcLeft_eq_endBC 1 0 a b, bcRight_eq_endBC 0 1 a b, neg_zero] at hG htriv
+  have hcneg : lagrangeBracket T p φ ψ a < 0 := by
+    simp only [lagrangeBracket, wronskian]
+    rw [hφ0, hφ1]
+    have := mul_pos (hp a haT) hψa
+    linarith
+  have hφd : 0 < T.deltaDeriv φ (T.σ b) := by
+    have hbr := lagrangeBracket_const hyp hφ hψ ha hb.2
+    simp only [lagrangeBracket, wronskian] at hbr
+    rw [hφ0, hφ1, hψ1] at hbr
+    have hX := mul_pos (hp _ hσbT) (hψpos _ hσbT haσb (T.le_sigma _))
+    by_contra hle
+    rw [not_lt] at hle
+    nlinarith [mul_pos (hp a haT) hψa, mul_le_mul_of_nonneg_left hle hX.le]
+  have hφn : ∀ t ∈ T, a ≤ t → t ≤ T.σ (T.σ b) → 0 ≤ φ t := fun t ht h1 h2 ↦ by
+    rcases h1.lt_or_eq with h | rfl
+    · exact (hφpos t ht h h2).le
+    · rw [hφ0]
+  have hψn : ∀ t ∈ T, a ≤ t → t ≤ T.σ (T.σ b) → 0 ≤ ψ t := fun t ht h1 h2 ↦
+    (hψpos t ht h1 h2).le
+  obtain ⟨h, hh, hw, hhL⟩ := exists_isSolution_sub hyp hu hv
+  have hwd : T.deltaDeriv (fun t ↦ 1 * u t + -1 * v t) (T.σ b) =
+      1 * T.deltaDeriv u (T.σ b) + -1 * T.deltaDeriv v (T.σ b) :=
+    deltaDeriv_eq_comb hu hv hb.2 (fun _ _ ↦ rfl)
+  have hψa' := hψa.ne'
+  have hφd' := hφd.ne'
+  have key := nonneg_of_isGreenFunction hyp hh ha hb hab htriv hG
+    (fun t ht hat htb s hs has hsb ↦ phi_psi_kernel_nonpos hcneg (hφn t ht hat htb)
+      (hψn t ht hat htb)
+      (hφn _ (T.sigma_mem hs) (has.trans (T.le_sigma s))
+        ((T.sigma_mono hbT hsb).trans (T.le_sigma _)))
+      (hψn _ (T.sigma_mem hs) (has.trans (T.le_sigma s))
+        ((T.sigma_mono hbT hsb).trans (T.le_sigma _))))
+    (fun s hs has hsb ↦ by
+      rw [hhL s (mem_kappa2_of_le hs hb hsb)]
+      linarith [hL s hs has hsb])
+    hw hφ hψ hφn hψn (k₁ := (1 * u a + -1 * v a) / ψ a)
+    (k₂ := T.deltaDeriv (fun t ↦ 1 * u t + -1 * v t) (T.σ b) / T.deltaDeriv φ (T.σ b))
+    (div_nonneg (by linarith) hψa.le) (div_nonneg (by rw [hwd]; linarith) hφd.le)
+    (by
+      simp only [endBC]
+      rw [hφ0]
+      field_simp
+      ring)
+    (by
+      simp only [endBC]
+      rw [hψ1]
+      field_simp
+      ring)
+  intro t ht h1 h2
+  linarith [key t ht h1 h2]
 
 end BPCh4
