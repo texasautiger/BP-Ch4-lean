@@ -231,7 +231,186 @@ theorem exists_pos_of_disconjugate {p q : ℝ → ℝ} (hyp : SelfAdjointHyp T p
     (hp : ∀ t ∈ T, 0 < p t) {a b : ℝ} (ha : a ∈ T) (hb : b ∈ kappa2 T) (hab : a ≤ b)
     (hdis : IsDisconjugateOn T p q a (T.σ (T.σ b))) :
     ∃ x, IsSolution T p q 0 x ∧ ∀ t ∈ T, a ≤ t → t ≤ T.σ (T.σ b) → 0 < x t := by
-  sorry
+  set B := T.σ (T.σ b) with hBdef
+  have hbT := T.kappa_subset hb.1
+  have hσbT := T.sigma_mem hbT
+  have hBT : B ∈ T := T.sigma_mem hσbT
+  have hbσb := T.le_sigma b
+  have hσbB : T.σ b ≤ B := T.le_sigma _
+  have haB : a ≤ B := hab.trans (hbσb.trans hσbB)
+  have hak : a ∈ T.kappa := mem_kappa_of_le ha hb.1 hab
+  have h0 : T.IsRdContinuous (0 : ℝ → ℝ) := isRdContinuous_const T (0 : ℝ)
+  rcases haB.lt_or_eq with haB' | haB'
+  swap
+  · obtain ⟨w, hw, hw0, -⟩ := exists_isSolution hyp h0 hak 1 0
+    refine ⟨w, hw, fun t _ h1 h2 ↦ ?_⟩
+    rw [le_antisymm (h2.trans haB'.symm.le) h1, hw0]
+    exact one_pos
+  have hd0 : ∀ y : ℝ → ℝ, (∀ t ∈ T, y t = 0) → ∀ t ∈ T.kappa, T.deltaDeriv y t = 0 :=
+    fun y hy t ht ↦ ((hasDeltaDerivAt_const T (0 : ℝ) t).congr_of_eventuallyEq
+      (by filter_upwards [self_mem_nhdsWithin] with s hs using (hy s hs).symm)
+      (hy _ (T.sigma_mem (T.kappa_subset ht))).symm).deltaDeriv_eq ht
+  -- `u(a) = 0`, `u^Δ(a) = 1`
+  obtain ⟨u, hu, hu0, hu1⟩ := exists_isSolution hyp h0 hak 0 1
+  have hza : IsGenZeroIn T p u a B a := ⟨ha, le_rfl, haB, Or.inl hu0⟩
+  have hnu : ∀ s, a < s → ¬IsGenZeroIn T p u a B s := fun s has g ↦ by
+    have := hd0 u (hdis u hu ⟨a, s, has, hza, g⟩) a hak
+    rw [hu1] at this
+    exact one_ne_zero this
+  have hcu := hu.1.continuousOn
+  have hupos : ∀ t ∈ T, a ≤ t → t ≤ B → a < t → 0 < u t := by
+    refine T.induction_Icc ha (fun h ↦ absurd h (lt_irrefl a)) ?_ ?_ ?_
+    · intro t ht hat htB hrs hS _
+      have hσB : T.σ t ≤ B := T.sigma_le_of_lt hBT htB
+      have hσT := T.sigma_mem ht
+      rcases hat.lt_or_eq with hat' | rfl
+      · have hut := hS hat'
+        by_contra hle
+        rw [not_lt] at hle
+        rcases hle.lt_or_eq with hneg | hzero
+        · refine hnu _ (hat'.trans hrs.2) ⟨hσT, (hat'.trans hrs.2).le, hσB, Or.inr
+            ⟨hat'.trans hrs.2, T.isLeftScattered_sigma_of_isRightScattered hrs, ?_⟩⟩
+          rw [T.rho_sigma_of_isRightScattered hrs]
+          have := mul_pos (hp t ht) hut
+          nlinarith
+        · exact hnu _ (hat'.trans hrs.2) ⟨hσT, (hat'.trans hrs.2).le, hσB, Or.inl hzero⟩
+      · have e := (hu.1.1 a hak).hasDeltaDerivAt.apply_sigma ht
+        rw [smul_eq_mul, hu0, hu1] at e
+        rw [e]
+        have hμ : 0 < T.μ a := lt_of_le_of_ne (T.mu_nonneg a)
+          (fun h ↦ hrs.2.ne ((T.mu_eq_zero_iff a).mp h.symm).symm)
+        linarith
+    · intro t ht hat _ hrd hS
+      rcases hat.lt_or_eq with hat' | rfl
+      · have hev : ∀ᶠ s in 𝓝[(T : Set ℝ)] t, 0 < u s := (hcu t ht).eventually
+          (lt_mem_nhds (hS hat'))
+        rw [eventually_nhdsWithin_iff, Metric.eventually_nhds_iff] at hev
+        obtain ⟨δ, hδ, hball⟩ := hev
+        exact ⟨δ, hδ, fun s hs hts hsδ _ _ ↦
+          hball (by rw [Real.dist_eq, abs_of_pos (by linarith)]; linarith) hs⟩
+      · have hev := (hu.1.1 a hak).hasDeltaDerivAt (1 / 2) (by norm_num)
+        rw [hrd.2.1, hu1, eventually_nhdsWithin_iff, Metric.eventually_nhds_iff] at hev
+        obtain ⟨δ, hδ, hball⟩ := hev
+        refine ⟨δ, hδ, fun s hs hts hsδ _ _ ↦ ?_⟩
+        have h1 := hball (by rw [Real.dist_eq, abs_of_pos (by linarith)]; linarith) hs
+        rw [smul_eq_mul, Real.norm_eq_abs, abs_of_neg (by linarith : a - s < 0), hu0] at h1
+        have := (abs_le.mp h1).2
+        linarith
+    · intro t ht hat htB hld hprev _
+      have := (T.isLeftDense_iff_nhdsWithin_Iio_neBot ht).mp hld
+      have hge : 0 ≤ u t := by
+        refine ge_of_tendsto ((hcu t ht).tendsto.mono_left
+          (nhdsWithin_mono t (inter_subset_left : (T : Set ℝ) ∩ Iio t ⊆ T))) ?_
+        filter_upwards [nhdsWithin_le_nhds (Ioi_mem_nhds hat), self_mem_nhdsWithin]
+          with s hs1 hs2
+        exact (hprev s hs2.1 (le_of_lt hs1) hs2.2 hs1).le
+      exact lt_of_le_of_ne hge fun h ↦ hnu t hat ⟨ht, hat.le, htB, Or.inl h.symm⟩
+  -- `v(σ(b)) = μ(σ(b))`, `v^Δ(σ(b)) = -1`, so `v(σ²(b)) = 0`
+  obtain ⟨v, hv, hv0, hv1⟩ := exists_isSolution hyp h0 hb.2 (T.μ (T.σ b)) (-1)
+  have hvB : v B = 0 := by
+    have e := (hv.1.1 _ hb.2).hasDeltaDerivAt.apply_sigma hσbT
+    rw [smul_eq_mul, hv0, hv1] at e
+    rw [hBdef, e]
+    ring
+  have hzB : IsGenZeroIn T p v a B B := ⟨hBT, haB, le_rfl, Or.inl hvB⟩
+  have hnv : ∀ s, s < B → ¬IsGenZeroIn T p v a B s := fun s hsB g ↦ by
+    have := hd0 v (hdis v hv ⟨s, B, hsB, g, hzB⟩) _ hb.2
+    rw [hv1] at this
+    norm_num at this
+  have hcv := hv.1.continuousOn
+  have hvpos : ∀ t ∈ T, t ≤ B → a ≤ t → t < B → 0 < v t := by
+    refine T.induction_left hBT (fun _ h ↦ absurd h (lt_irrefl B)) ?_ ?_ ?_
+    · intro t ht htB hls hS hρa hρB
+      have hρT := T.rho_mem ht
+      have hσρ : T.σ (T.ρ t) = t := T.sigma_rho_of_isLeftScattered hls
+      rcases htB.lt_or_eq with htB' | rfl
+      · have hvt := hS (hρa.trans (T.rho_le t)) htB'
+        by_contra hle
+        rw [not_lt] at hle
+        rcases hle.lt_or_eq with hneg | hzero
+        · refine hnv t htB' ⟨ht, hρa.trans (T.rho_le t), htB, Or.inr
+            ⟨hρa.trans_lt hls.2, hls, ?_⟩⟩
+          have := mul_pos (hp _ hρT) hvt
+          nlinarith
+        · exact hnv _ hρB ⟨hρT, hρa, hρB.le, Or.inl hzero⟩
+      · -- `t = σ²(b)` is left-scattered
+        by_cases hσ : T.σ b < T.σ (T.σ b)
+        · have hrs : T.IsRightScattered (T.σ b) := ⟨hσbT, hσ⟩
+          rw [T.rho_sigma_of_isRightScattered hrs, hv0]
+          exact lt_of_le_of_ne (T.mu_nonneg _)
+            (fun h ↦ hσ.ne ((T.mu_eq_zero_iff _).mp h.symm).symm)
+        · have hσeq : T.σ (T.σ b) = T.σ b := le_antisymm (not_lt.mp hσ) (T.le_sigma _)
+          have hBσ : B = T.σ b := by rw [hBdef, hσeq]
+          have hσr : T.σ (T.ρ B) = T.σ b := by rw [hσρ, hBσ]
+          have hrlt : T.ρ B < T.σ b := by rw [← hBσ]; exact hls.2
+          have hr2 : T.ρ B ∈ kappa2 T := mem_kappa2_of_lt hρT hb.2 hrlt
+          have hμr : 0 < T.μ (T.ρ B) := lt_of_le_of_ne (T.mu_nonneg _)
+            (fun h ↦ by
+              have := (T.mu_eq_zero_iff _).mp h.symm
+              rw [hσr] at this
+              exact hrlt.ne this.symm)
+          have hvσr : v (T.σ (T.ρ B)) = 0 := by rw [hσρ]; exact hvB
+          have hL : T.deltaDeriv (quasiDeriv T p v) (T.ρ B) + q (T.ρ B) * v (T.σ (T.ρ B)) = 0 :=
+            hv.2 _ hr2
+          rw [hvσr, mul_zero, add_zero] at hL
+          have eq := (hv.1.3 _ hr2).hasDeltaDerivAt.apply_sigma hρT
+          rw [smul_eq_mul, hL, mul_zero, add_zero, hσr] at eq
+          simp only [quasiDeriv] at eq
+          rw [hv1] at eq
+          have ev := (hv.1.1 _ hr2.1).hasDeltaDerivAt.apply_sigma hρT
+          rw [smul_eq_mul, hvσr] at ev
+          have hpr := hp _ hρT
+          have hpσ := hp _ hσbT
+          have hd : T.deltaDeriv v (T.ρ B) < 0 := by nlinarith
+          nlinarith
+    · intro t ht htB hld hS
+      rcases htB.lt_or_eq with htB' | rfl
+      · by_cases hat : a ≤ t
+        · have hev : ∀ᶠ s in 𝓝[(T : Set ℝ)] t, 0 < v s := (hcv t ht).eventually
+            (lt_mem_nhds (hS hat htB'))
+          rw [eventually_nhdsWithin_iff, Metric.eventually_nhds_iff] at hev
+          obtain ⟨δ, hδ, hball⟩ := hev
+          exact ⟨δ, hδ, fun s hs hts hst _ _ ↦
+            hball (by rw [Real.dist_eq, abs_of_neg (by linarith)]; linarith) hs⟩
+        · exact ⟨1, one_pos, fun s _ _ hst has _ ↦ absurd (has.trans hst.le) hat⟩
+      · -- `σ²(b)` is left-dense, so `σ(b) = σ²(b)` is right-dense
+        have hσeq : T.σ (T.σ b) = T.σ b := by
+          by_contra hne
+          have hrs : T.IsRightScattered (T.σ b) :=
+            ⟨hσbT, lt_of_le_of_ne (T.le_sigma _) (Ne.symm hne)⟩
+          have := (T.isLeftScattered_sigma_of_isRightScattered hrs).2
+          rw [hld.2.1] at this
+          exact lt_irrefl _ this
+        have hσσ : T.σ (T.σ b) = T.σ (T.σ (T.σ b)) := by rw [hσeq, hσeq]
+        have hev := (hv.1.1 _ hb.2).hasDeltaDerivAt (1 / 2) (by norm_num)
+        rw [hv1, ← hσeq, ← hσσ, eventually_nhdsWithin_iff,
+          Metric.eventually_nhds_iff] at hev
+        obtain ⟨δ, hδ, hball⟩ := hev
+        refine ⟨δ, hδ, fun s hs hts hst _ _ ↦ ?_⟩
+        have h1 := hball (by rw [Real.dist_eq, abs_of_neg (by linarith)]; linarith) hs
+        rw [smul_eq_mul, Real.norm_eq_abs, abs_of_pos (by linarith : 0 < T.σ (T.σ b) - s)]
+          at h1
+        rw [← hBdef, hvB] at h1
+        have := (abs_le.mp h1).2
+        linarith
+    · intro t ht htB hrd hnext hat _
+      have := (T.isRightDense_iff_nhdsWithin_Ioi_neBot ht).mp hrd
+      have hge : 0 ≤ v t := by
+        refine ge_of_tendsto ((hcv t ht).tendsto.mono_left
+          (nhdsWithin_mono t (inter_subset_left : (T : Set ℝ) ∩ Ioi t ⊆ T))) ?_
+        filter_upwards [nhdsWithin_le_nhds (Iio_mem_nhds htB), self_mem_nhdsWithin]
+          with s hs1 hs2
+        exact (hnext s hs2.1 hs2.2 hs1.le (hat.trans (le_of_lt hs2.2)) hs1).le
+      exact lt_of_le_of_ne hge fun h ↦ hnv t htB ⟨ht, hat, htB.le, Or.inl h.symm⟩
+  refine ⟨fun s ↦ 1 * u s + 1 * v s, hu.linear_comb hv 1 1, fun t ht h1 h2 ↦ ?_⟩
+  simp only [one_mul]
+  rcases h1.lt_or_eq with hat | rfl
+  · rcases h2.lt_or_eq with htB | rfl
+    · linarith [hupos t ht h1 h2 hat, hvpos t ht h2 h1 htB]
+    · rw [hvB]
+      linarith [hupos _ ht h1 le_rfl hat]
+  · rw [hu0]
+    linarith [hvpos _ ht h2 le_rfl haB']
 
 /-- **Theorem 4.53** (second part). Let `p > 0`. If (4.1) has a solution that is positive on
 `[c, d]`, then (4.1) is disconjugate on `[c, d]`. -/
