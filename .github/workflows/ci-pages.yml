@@ -25,10 +25,10 @@ jobs:
 
       - uses: leanprover/lean-action@v1
 
-      # Scaffold phase: report the sorry count; reject admit/axiom. Set STRICT to "true" for release.
+      # Release: any sorry, admit, custom axiom or non-standard axiom fails the build.
       - name: Verify zero sorrys and standard axioms
         env:
-          STRICT: "false"
+          STRICT: "true"
         run: |
           echo "sorry count: $(grep -rnwE 'sorry' BPCh4.lean BPCh4/ | wc -l)"
           if [ "$STRICT" = "true" ]; then

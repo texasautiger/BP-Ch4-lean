@@ -10,7 +10,7 @@
     status: in-review
     paper_url: "https://link.springer.com/book/10.1007/978-1-4612-0201-1"
     repo_url: "https://github.com/texasautiger/BP-Ch4-lean"
-    commit: "d1619dde7c6d6fb61a10888db996f5c5119d279d"
+    commit: "5e074cfd10bfbafde3b8eb17cd8ce1e930919dcd"
     blueprint_url: "https://texasautiger.github.io/BP-Ch4-lean/blueprint/"
     docs_url: "https://texasautiger.github.io/BP-Ch4-lean/docs/"
     doi: "10.1007/978-1-4612-0201-1"
