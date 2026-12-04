@@ -29,8 +29,13 @@ import BPCh4.Eigenvalue.Picone
   `λ₁ < λ₂ < ⋯` (with `λ_p = ∞` when fewer than `p` exist): `λ_{k+1}` is "the" `λ` with
   `IsKthEigenvalue P k λ`. Theorem 4.103 (`λ ∈ (λ*_k, λ*_{k+1}]` ⇒ `n(λ) = k`) is stated as
   `n(λ) = #{λ* eigenvalue of (4.52) : λ* < λ}`.
-* The invertibility of the matrix `Z*` in Theorem 4.103 is an auxiliary statement used in the
-  proofs of Theorems 4.103 and 4.104; it is not stated separately.
+* Theorem 4.103 is proved by comparing jumps: `n` and the eigenvalue count of (4.52) are left
+  continuous, jump by one exactly after the zeros of `x(b, ·)`, and vanish near `-∞`
+  (`zeroCount_local`, `eigCount_local`, `eq_of_local`).
+* For `δ ≠ 0`, the eigenvalues of (4.51) and (4.52) interlace (`eigCount_eq_add_jump`); this
+  replaces the remark after Theorem 4.103 and gives Theorems 4.106 and 4.107.
+* The invertibility of the matrix `Z*` of Theorem 4.103 is proved inside `picone_bound`, the
+  common core of Theorems 4.104 and 4.108; it is not stated separately.
 * Theorem 4.104 is stated for the comparison problem (4.52), whose eigenvalues it bounds (the
   printed constraint under the infimum is partly lost); this is how it is used in the proof of
   Theorem 4.105.

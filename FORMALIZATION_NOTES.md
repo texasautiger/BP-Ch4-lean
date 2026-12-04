@@ -241,6 +241,37 @@ printed page.
     (`BPCh4.SLProblem.IsKthEigenvalue`); Theorem 4.103 is stated as
     `n(λ) = #{λ* eigenvalue of (4.52) : λ* < λ}`.
 
+38. **Theorem 4.103** is proved without the matrix `Z*`. A twin of the induction in Lemma 4.97
+    shows that `n` is constant near every `λ` with `x(b, λ) ≠ 0`, and that at a zero `λ` of
+    `x(b, ·)` it is constant on the left and one larger on the right (Theorem 4.96 gives the
+    sign of `x(b, ν) x^Δ(b, λ)` as the sign of `ν - λ`). The number of eigenvalues of (4.52)
+    below `λ` jumps in the same way, and both are `0` for very negative `λ` (Theorem 4.100), so
+    they agree everywhere (a real induction, `BPCh4.SLProblem.eq_of_local`). The invertibility
+    of `Z*` is used, and proved, only inside `BPCh4.SLProblem.picone_bound` (Theorems 4.104 and
+    4.108). There its rows are the zeros and nodes of `x(·, λ)` in `(a, b)`. The book also
+    imposes conditions at `ρ(a)`, `a` and `b`; the boundary conditions make those hold
+    automatically.
+
+39. **The remark after Theorem 4.103** (`λ₁ ≤ λ*₁`, `λ*_k < λ_{k+1}` via `sgn A(λ_{k+1})`) is
+    replaced by an exact interlacing statement for `δ ≠ 0`
+    (`BPCh4.SLProblem.eigCount_eq_add_jump`):
+    `#{λ_k < λ} = #{λ*_k < λ} + j(λ)`, where `j(λ) = 1` if `x(b, λ) = 0` or
+    `A(λ) x(b, λ) < 0`, and `j(λ) = 0` otherwise. So `λ₁ < λ*₁ < λ₂ < λ*₂ < ⋯`. For `δ = 0` the
+    two problems coincide. Theorem 4.107 follows, and for `δ = 0` it holds with `λ_k = λ*_k`.
+
+40. **Theorem 4.106.** The book proves `n(λ_{k+1}) ≥ k` with Theorem 4.102 "as in Theorem 4.103".
+    Here it follows from Theorem 4.103 and the interlacing (note 39): at an eigenvalue of (4.51),
+    the two counts agree.
+
+41. **Theorem 4.104.** The book's proof takes `λ ∈ (λ*_k, λ*_{k+1}]`, which presupposes that
+    `λ*_{k+1}` exists. The formal proof shows `λ ≤ R(y)` for every `λ` with exactly `k`
+    eigenvalues of (4.52) below it. Since these `λ` are bounded by `R(y)`, a `(k+1)`-st eigenvalue
+    exists. The admissible `y` satisfy `R_a(y) = 0` and `y(b) = 0` (the book writes
+    `y(ρ(a)) R_a(y) = y(b) R_b(y) = 0`, which is garbled in the extract).
+
+42. **Theorem 4.108** is proved the same way, with the boundary conditions at `b` from
+    `(γ, δ)`. The minimum is attained at `x_{k+1}` because `R(x_{k+1}) = λ_{k+1}`.
+
 ## Not formalized
 
 Numerical examples and computational exercises: Examples 4.6–4.8, 4.13–4.15, 4.37, 4.38, 4.48,
