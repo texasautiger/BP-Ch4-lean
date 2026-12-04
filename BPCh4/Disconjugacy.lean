@@ -48,7 +48,7 @@ variable (T : TimeScale)
 `[a, c]` by points of `T`, `u` agrees with a `C¹_rd` function whose derivative is `u'`. -/
 def IsPiecewiseC1rd (u u' : ℝ → ℝ) (a c : ℝ) : Prop :=
   ∃ (n : ℕ) (τ : ℕ → ℝ) (v v' : ℕ → ℝ → ℝ), τ 0 = a ∧ τ n = c ∧ (∀ i ≤ n, τ i ∈ T) ∧
-    (∀ i < n, τ i < τ (i + 1)) ∧
+    (∀ i < n, τ i ≤ τ (i + 1)) ∧
     ∀ i < n, T.IsRdContinuous (v' i) ∧ (∀ t ∈ T.kappa, T.HasDeltaDerivAt (v i) (v' i t) t) ∧
       (∀ t ∈ T, τ i ≤ t → t ≤ τ (i + 1) → u t = v i t) ∧
       (∀ t ∈ T, τ i ≤ t → t < τ (i + 1) → u' t = v' i t)
@@ -517,6 +517,16 @@ theorem mem_kappa_of_le' {t s : ℝ} (ht : t ∈ T) (hs : s ∈ T.kappa) (h : t 
   · exact T.mem_kappa_of_lt ht (T.kappa_subset hs) h
   · exact hs
 
+/-- Every function is `Δ`-integrable on `[e, σ(e))`. -/
+theorem integrableOn_Ico_sigma (F : ℝ → ℝ) {e : ℝ} (he : e ∈ T) :
+    MeasureTheory.IntegrableOn F (Ico e (T.σ e)) T.deltaMeasure := by
+  refine (deltaIntegral_congr_Ico_ae (f := F) he (T.sigma_mem he) (T.le_sigma e)
+    (isRdContinuous_const T (F e)) MeasureTheory.measure_empty
+    (fun t ht h1 h2 _ ↦ ?_)).1
+  rcases h1.lt_or_eq with h1 | h1
+  · exact absurd ht (T.not_mem_of_lt_of_lt_sigma h1 h2)
+  · rw [h1]
+
 /-- **Theorem 4.56.** Let `x` solve (4.1), `a ≤ c ≤ σ(c) < d ≤ σ(b)`, and let `u = 0` on
 `[a, c]`, `u = x` on `[σ(c), d]`, `u = 0` on `[σ(d), σ²(b)]`,
 with `u^Δ` the forward difference quotient at `c` and `d`. Then
@@ -595,15 +605,6 @@ theorem quadFunctional_cutoff {p q x : ℝ → ℝ} (hyp : SelfAdjointHyp T p q)
       rw [hu'0 t h2, hu0 _ (T.sigma_le_of_lt hc h2)]
       ring)
   rw [T.deltaIntegral_const ha hc, smul_zero] at e1
-  -- `[c, σ(c))` and `[d, σ(d))`: single points
-  have hpt : ∀ e ∈ T, MeasureTheory.IntegrableOn F (Ico e (T.σ e)) T.deltaMeasure := by
-    intro e he
-    refine (deltaIntegral_congr_Ico_ae (f := F) he (T.sigma_mem he) (T.le_sigma e)
-      (isRdContinuous_const T (F e)) MeasureTheory.measure_empty
-      (fun t ht h1 h2 _ ↦ ?_)).1
-    rcases h1.lt_or_eq with h1 | h1
-    · exact absurd ht (T.not_mem_of_lt_of_lt_sigma h1 h2)
-    · rw [h1]
   -- `[σ(c), d)`: integration by parts
   have hQe := IsRdContinuous.of_continuousOn (continuousOn_extend_kappa hx.1.2)
   have hxσ := (IsRdContinuous.of_continuousOn hx.1.continuousOn).sigmaComp
@@ -649,11 +650,12 @@ theorem quadFunctional_cutoff {p q x : ℝ → ℝ} (hyp : SelfAdjointHyp T p q)
       ring)
   rw [T.deltaIntegral_const hσd hσσb, smul_zero] at e5
   -- assemble
-  obtain ⟨i12, s1⟩ := deltaIntegral_add_adjacent_of_integrableOn hac (T.le_sigma c) i1 (hpt c hc)
+  obtain ⟨i12, s1⟩ := deltaIntegral_add_adjacent_of_integrableOn hac (T.le_sigma c) i1
+    (integrableOn_Ico_sigma F hc)
   obtain ⟨i123, s2⟩ := deltaIntegral_add_adjacent_of_integrableOn (hac.trans (T.le_sigma c))
     hcd.le i12 i3
   obtain ⟨i1234, s3⟩ := deltaIntegral_add_adjacent_of_integrableOn
-    ((hac.trans (T.le_sigma c)).trans hcd.le) (T.le_sigma d) i123 (hpt d hd)
+    ((hac.trans (T.le_sigma c)).trans hcd.le) (T.le_sigma d) i123 (integrableOn_Ico_sigma F hd)
   obtain ⟨-, s4⟩ := deltaIntegral_add_adjacent_of_integrableOn
     (((hac.trans (T.le_sigma c)).trans hcd.le).trans (T.le_sigma d)) hdσσ i1234 i5
   rw [← s4, ← s3, ← s2, ← s1, e1, e3, e5, T.deltaIntegral_sigma F hc, T.deltaIntegral_sigma F hd,
@@ -703,6 +705,375 @@ theorem quadFunctional_cutoff {p q x : ℝ → ℝ} (hyp : SelfAdjointHyp T p q)
       ring
   rw [← hC, ← hD]
   ring
+
+open MeasureTheory in
+/-- An rd-continuous function that vanishes `Δ`-almost everywhere on `[s, e)` vanishes at every
+point of `T ∩ [s, e)`. -/
+theorem eq_zero_of_ae_eq_zero {g : ℝ → ℝ} (hg : T.IsRdContinuous g) {s e : ℝ} (he : e ∈ T)
+    (h0 : ∀ᵐ t ∂(T.deltaMeasure.restrict (Ico s e)), g t = 0) {t : ℝ} (ht : t ∈ T)
+    (hst : s ≤ t) (hte : t < e) : g t = 0 := by
+  by_contra hne
+  obtain ⟨t', ht', htt', ht'e, hne'⟩ : ∃ t' ∈ T, t < t' ∧ t' ≤ e ∧
+      ∀ r ∈ T, t ≤ r → r < t' → g r ≠ 0 := by
+    rcases T.sigma_eq_self_or_isRightScattered ht with hσ | hrs
+    · have hev : ∀ᶠ r in 𝓝[(T : Set ℝ)] t, g r ≠ 0 :=
+        (hg.continuousWithinAt_of_sigma_eq t ht hσ).eventually_ne hne
+      obtain ⟨ε, hε, hball⟩ := Metric.mem_nhdsWithin_iff.mp hev
+      have hrd : T.IsRightDense t := ⟨ht, hσ, e, he, hte⟩
+      have := (T.isRightDense_iff_nhdsWithin_Ioi_neBot ht).mp hrd
+      have hev2 : ∀ᶠ r in 𝓝[(T : Set ℝ) ∩ Ioi t] t, r < min (t + ε) e :=
+        nhdsWithin_le_nhds (Iio_mem_nhds (lt_min (by linarith) hte))
+      have hm : ∀ᶠ r in 𝓝[(T : Set ℝ) ∩ Ioi t] t, r ∈ (T : Set ℝ) ∩ Ioi t :=
+        self_mem_nhdsWithin
+      obtain ⟨t', h1, ht'T, ht'⟩ := (hev2.and hm).exists
+      rw [Set.mem_Ioi] at ht'
+      have h3 := h1.trans_le (min_le_left _ _)
+      refine ⟨t', ht'T, ht', (h1.trans_le (min_le_right _ _)).le,
+        fun r hr htr hrt' ↦ hball ⟨?_, hr⟩⟩
+      rw [Metric.mem_ball, Real.dist_eq, abs_lt]
+      constructor <;> linarith
+    · refine ⟨T.σ t, T.sigma_mem ht, hrs.lt_sigma, T.sigma_le_of_lt he hte,
+        fun r hr htr hrt ↦ ?_⟩
+      rcases htr.lt_or_eq with h | h
+      · exact absurd hr (T.not_mem_of_lt_of_lt_sigma h hrt)
+      · rw [← h]
+        exact hne
+  have hpos : 0 < T.deltaMeasure (Ico t t') := by
+    rw [T.deltaMeasure_Ico ht ht']
+    exact ENNReal.ofReal_pos.mpr (by linarith)
+  have h1 : ∀ᵐ r ∂T.deltaMeasure, r ∈ Ico s e → g r = 0 :=
+    (ae_restrict_iff' measurableSet_Ico).mp h0
+  refine hpos.ne' (measure_mono_null (fun r hr ↦ ?_) (ae_iff.mp (h1.and T.ae_mem_deltaMeasure)))
+  rintro ⟨h3, h4⟩
+  exact hne' r h4 hr.1 hr.2 (h3 ⟨hst.trans hr.1, hr.2.trans_le ht'e⟩)
+
+set_option maxHeartbeats 800000 in
+-- the proof handles every piece of the partition and the clipped solution in one declaration
+open MeasureTheory in
+/-- The first half of Theorem 4.57: if (4.1) has a solution that is positive on `[a, σ²(b)]`
+and `p > 0`, then `ℱ` is positive definite on `𝒜` (by Picone's identity). -/
+theorem posDefOn_of_pos_solution {p q x : ℝ → ℝ} (hyp : SelfAdjointHyp T p q)
+    (hp : ∀ t ∈ T, 0 < p t) (hx : IsSolution T p q 0 x) {a b : ℝ} (ha : a ∈ T)
+    (hb : b ∈ kappa2 T) (hab : a ≤ b)
+    (hpos : ∀ t ∈ T, a ≤ t → t ≤ T.σ (T.σ b) → 0 < x t) : IsPosDefOn T p q a b := by
+  classical
+  rintro u u' ⟨⟨n, τ, v, v', hτ0, hτn, hτT, hτmono, hpc⟩, hua, huB⟩
+  have hbT : b ∈ T := T.kappa_subset hb.1
+  have hσbκ : T.σ b ∈ T.kappa := hb.2
+  have hσbT : T.σ b ∈ T := T.kappa_subset hσbκ
+  have hBT : T.σ (T.σ b) ∈ T := T.sigma_mem hσbT
+  have hσbB : T.σ b ≤ T.σ (T.σ b) := T.le_sigma _
+  have haσb : a ≤ T.σ b := hab.trans (T.le_sigma b)
+  have haB : a ≤ T.σ (T.σ b) := haσb.trans hσbB
+  have hκ2' : ∀ r ∈ T, r < T.σ b → r ∈ kappa2 T := by
+    intro r hr hrb
+    refine mem_kappa2_of_le hr hb ?_
+    by_contra h
+    rw [not_le] at h
+    have := T.sigma_le_of_lt hr h
+    linarith
+  have hκ' : ∀ r ∈ T, r ≤ T.σ b → r ∈ T.kappa := fun r hr h ↦ mem_kappa_of_le' hr hσbκ h
+  have hxpos' : ∀ r ∈ T, a ≤ r → r ≤ T.σ b → 0 < x r ∧ 0 < x (T.σ r) := fun r hr h1 h2 ↦
+    ⟨hpos r hr h1 (h2.trans hσbB), hpos _ (T.sigma_mem hr) (h1.trans (T.le_sigma r))
+      (T.sigma_mono hσbT h2)⟩
+  have hxσ_eq : ∀ r ∈ T.kappa, x (T.σ r) = x r + T.μ r * T.deltaDeriv x r := fun r hr ↦ by
+    have := (hx.1.1 r hr).hasDeltaDerivAt.apply_sigma (T.kappa_subset hr)
+    rwa [smul_eq_mul] at this
+  have hpz : ∀ r ∈ T.kappa, x r ≠ 0 →
+      p r + T.μ r * riccatiSubst T p x r = p r * x (T.σ r) / x r := fun r hr hx0 ↦ by
+    unfold riccatiSubst quasiDeriv
+    rw [hxσ_eq r hr]
+    field_simp
+  -- the clipped solution, positive and continuous on `T`
+  obtain ⟨xt, hxt⟩ : ∃ xt : ℝ → ℝ, xt = fun t ↦ x (max a (min t (T.σ (T.σ b)))) := ⟨_, rfl⟩
+  have hclipT : ∀ t ∈ T, max a (min t (T.σ (T.σ b))) ∈ T := by
+    intro t ht
+    rcases max_choice a (min t (T.σ (T.σ b))) with h | h <;> rw [h]
+    · exact ha
+    · rcases min_choice t (T.σ (T.σ b)) with h' | h' <;> rw [h']
+      · exact ht
+      · exact hBT
+  have hxtpos : ∀ t ∈ T, 0 < xt t := fun t ht ↦ by
+    rw [hxt]
+    exact hpos _ (hclipT t ht) (le_max_left _ _) (max_le haB (min_le_right _ _))
+  have hxtcont : ContinuousOn xt (T : Set ℝ) := by
+    rw [hxt]
+    exact hx.1.continuousOn.comp (by fun_prop) (fun t ht ↦ hclipT t ht)
+  have hxt_eq : ∀ t, a ≤ t → t ≤ T.σ (T.σ b) → xt t = x t := fun t h1 h2 ↦ by
+    simp only [hxt]
+    rw [min_eq_left h2, max_eq_right h1]
+  have hQe := IsRdContinuous.of_continuousOn (continuousOn_extend_kappa hx.1.2)
+  have hxti : T.IsRdContinuous (fun t ↦ (xt t)⁻¹) :=
+    .of_continuousOn (hxtcont.inv₀ (fun t ht ↦ (hxtpos t ht).ne'))
+  have hxtσ := (IsRdContinuous.of_continuousOn hxtcont).sigmaComp
+  have hxtiσ := hxti.sigmaComp
+  have hvc : ∀ i < n, ContinuousOn (v i) (T : Set ℝ) := fun i hi ↦
+    T.continuousOn_of_hasDeltaDerivAt (hpc i hi).2.1
+  obtain ⟨F, hF⟩ : ∃ F : ℝ → ℝ, F = fun t ↦ p t * u' t ^ 2 - q t * u (T.σ t) ^ 2 := ⟨_, rfl⟩
+  obtain ⟨G, hG⟩ : ∃ G : ℝ → ℝ, G = fun t ↦ (quasiDeriv T p x t * u (T.σ t) -
+      p t * x (T.σ t) * u' t) ^ 2 / (x t * p t * x (T.σ t)) := ⟨_, rfl⟩
+  -- one piece of the partition
+  have hpiece : ∀ i < n, ∀ s e, s ∈ T → e ∈ T → τ i ≤ s → s ≤ e → e ≤ τ (i + 1) →
+      e ≤ T.σ b → a ≤ s →
+      IntegrableOn F (Ico s e) T.deltaMeasure ∧ IntegrableOn G (Ico s e) T.deltaMeasure ∧
+      T.deltaIntegral F s e = riccatiSubst T p x e * u e ^ 2 -
+        riccatiSubst T p x s * u s ^ 2 + T.deltaIntegral G s e ∧
+      ((∀ᵐ t ∂(T.deltaMeasure.restrict (Ico s e)), G t = 0) →
+        ∀ t ∈ T, s ≤ t → t ≤ e → u t / x t = u s / x s) := by
+    intro i hi s e hs he his hse hei heb has
+    obtain ⟨hv'rd, hvd, huv, hu'v⟩ := hpc i hi
+    have hτ1 : τ (i + 1) ∈ T := hτT (i + 1) hi
+    have hvσ := (IsRdContinuous.of_continuousOn (hvc i hi)).sigmaComp
+    obtain ⟨Ft, hFt⟩ : ∃ Ft : ℝ → ℝ,
+        Ft = fun t ↦ p t * (v' i t * v' i t) - q t * (v i (T.σ t) * v i (T.σ t)) := ⟨_, rfl⟩
+    obtain ⟨Gt, hGt⟩ : ∃ Gt : ℝ → ℝ, Gt = fun t ↦
+        ((if t ∈ T.kappa then quasiDeriv T p x t else 0) * v i (T.σ t) -
+          p t * xt (T.σ t) * v' i t) *
+        ((if t ∈ T.kappa then quasiDeriv T p x t else 0) * v i (T.σ t) -
+          p t * xt (T.σ t) * v' i t) * (xt t)⁻¹ * (p t)⁻¹ * (xt (T.σ t))⁻¹ := ⟨_, rfl⟩
+    have hFtr : T.IsRdContinuous Ft := by
+      rw [hFt]
+      exact (hyp.rdContinuous_p.mul (hv'rd.mul hv'rd)).sub
+        (hyp.rdContinuous_q.mul (hvσ.mul hvσ))
+    have hA : T.IsRdContinuous (fun t ↦
+        (if t ∈ T.kappa then quasiDeriv T p x t else 0) * v i (T.σ t) -
+          p t * xt (T.σ t) * v' i t) :=
+      (hQe.mul hvσ).sub ((hyp.rdContinuous_p.mul hxtσ).mul hv'rd)
+    have hGtr : T.IsRdContinuous Gt := by
+      rw [hGt]
+      exact (((hA.mul hA).mul hxti).mul hyp.rdContinuous_inv_p).mul hxtiσ
+    -- facts at points of `[s, e)`
+    have hpt : ∀ t ∈ T, s ≤ t → t < e → t ∈ kappa2 T ∧ u' t = v' i t ∧
+        u (T.σ t) = v i (T.σ t) ∧ xt t = x t ∧ xt (T.σ t) = x (T.σ t) ∧
+        0 < x t ∧ 0 < x (T.σ t) := by
+      intro t ht h1 h2
+      have hσt : T.σ t ≤ e := T.sigma_le_of_lt he h2
+      have hp' := hxpos' t ht (has.trans h1) (h2.le.trans heb)
+      exact ⟨hκ2' t ht (h2.trans_le heb), hu'v t ht (his.trans h1) (h2.trans_le hei),
+        huv _ (T.sigma_mem ht) ((his.trans h1).trans (T.le_sigma t)) (hσt.trans hei),
+        hxt_eq t (has.trans h1) ((h2.le.trans heb).trans hσbB),
+        hxt_eq _ ((has.trans h1).trans (T.le_sigma t)) (hσt.trans (heb.trans hσbB)), hp'⟩
+    have hGcongr : ∀ t ∈ T, s ≤ t → t < e → G t = Gt t := by
+      intro t ht h1 h2
+      obtain ⟨ht2, e1, e2, e3, e4, -, -⟩ := hpt t ht h1 h2
+      rw [hG, hGt]
+      beta_reduce
+      rw [ite_eq_left ht2.1, e1, e2, e3, e4]
+      ring
+    obtain ⟨iF, eF⟩ := deltaIntegral_congr_Ico_ae (f := F) hs he hse hFtr measure_empty
+      (fun t ht h1 h2 _ ↦ by
+        obtain ⟨-, e1, e2, -⟩ := hpt t ht h1 h2
+        rw [hF, hFt]
+        beta_reduce
+        rw [e1, e2]
+        ring)
+    obtain ⟨iG, eG⟩ := deltaIntegral_congr_Ico_ae (f := G) hs he hse hGtr measure_empty
+      (fun t ht h1 h2 _ ↦ hGcongr t ht h1 h2)
+    have hFTC := deltaIntegral_eq_sub_of_hasDeltaDerivAt_Ico (hFtr.sub hGtr) hs he hse
+      (F := fun t ↦ riccatiSubst T p x t * v i t ^ 2) (fun r hr h1 h2 ↦ by
+        obtain ⟨hr2, -, -, e3, e4, hxr, hxσr⟩ := hpt r hr h1 h2
+        have hz := hasDeltaDerivAt_riccatiSubst_of_isSolution hyp hx hr2 hxr.ne' hxσr.ne'
+        have hpz' := hpz r hr2.1 hxr.ne'
+        have hP := hp r hr
+        convert picone hr hz (by rw [hpz']; exact div_pos (mul_pos hP hxσr) hxr) (hvd r hr2.1)
+          using 1
+        rw [hFt, hGt]
+        beta_reduce
+        rw [ite_eq_left hr2.1, e3, e4, hpz']
+        unfold riccatiSubst
+        field_simp)
+      ((((hx.1.2 e (hκ' e he heb)).mono_of_mem_nhdsWithin
+        (eventually_mem_kappa (hκ' e he heb))).div (hx.1.continuousOn e he)
+        (hxpos' e he (has.trans hse) heb).1.ne').mul (((hvc i hi) e he).pow 2))
+    rw [T.deltaIntegral_sub hFtr hGtr hs he] at hFTC
+    have hve : v i e = u e := (huv e he (his.trans hse) hei).symm
+    have hvs : v i s = u s := (huv s hs his (hse.trans hei)).symm
+    refine ⟨iF, iG, ?_, ?_⟩
+    · rw [eF, eG, ← hve, ← hvs]
+      linarith
+    · intro hG0 t ht hst hte
+      have hGt0 : ∀ᵐ r ∂(T.deltaMeasure.restrict (Ico s e)), Gt r = 0 := by
+        filter_upwards [hG0, ae_restrict_of_ae T.ae_mem_deltaMeasure,
+          ae_restrict_mem measurableSet_Ico] with r h0 hrT hrI
+        rw [← hGcongr r hrT hrI.1 hrI.2]
+        exact h0
+      have hd : ∀ r ∈ T, s ≤ r → r < t → T.HasDeltaDerivAt (fun r ↦ v i r / x r) 0 r := by
+        intro r hr h1 h2
+        have h2' := h2.trans_le hte
+        obtain ⟨hr2, -, -, e3, e4, hxr, hxσr⟩ := hpt r hr h1 h2'
+        have h0 := eq_zero_of_ae_eq_zero hGtr he hGt0 hr h1 h2'
+        rw [hGt] at h0
+        beta_reduce at h0
+        rw [ite_eq_left hr2.1, e3, e4] at h0
+        have hAr := mul_self_eq_zero.mp ((mul_eq_zero.mp ((mul_eq_zero.mp
+          ((mul_eq_zero.mp h0).resolve_right (inv_ne_zero hxσr.ne'))).resolve_right
+          (inv_ne_zero (hp r hr).ne'))).resolve_right (inv_ne_zero hxr.ne'))
+        have ev := (hvd r hr2.1).apply_sigma hr
+        rw [smul_eq_mul] at ev
+        rw [ev, hxσ_eq r hr2.1] at hAr
+        unfold quasiDeriv at hAr
+        have hnum : p r * (v' i r * x r - v i r * T.deltaDeriv x r) = 0 := by
+          linear_combination (-1 : ℝ) * hAr
+        have hnum' := (mul_eq_zero.mp hnum).resolve_left (hp r hr).ne'
+        convert (hvd r hr2.1).div (hx.1.1 r hr2.1).hasDeltaDerivAt hr hxr.ne' hxσr.ne' using 1
+        rw [hnum', zero_div]
+      have htκ := hκ' t ht (hte.trans heb)
+      have hxt0 := (hxpos' t ht (has.trans hst) (hte.trans heb)).1
+      have h := eq_of_hasDeltaDerivAt_zero_Ico hs ht hst hd
+        (((hvc i hi) t ht).div (hx.1.continuousOn t ht) hxt0.ne')
+      beta_reduce at h
+      rw [huv t ht (his.trans hst) (hte.trans hei), ← hvs]
+      exact h
+  -- the partition clipped at `σ(b)`
+  obtain ⟨e, he⟩ : ∃ e : ℕ → ℝ, e = fun k ↦ min (τ k) (T.σ b) := ⟨_, rfl⟩
+  have hτa : ∀ k ≤ n, a ≤ τ k := by
+    intro k hk
+    induction k with
+    | zero => rw [hτ0]
+    | succ k ih => exact (ih (by omega)).trans (hτmono k (by omega))
+  have he_mem : ∀ k ≤ n, e k ∈ T := fun k hk ↦ by
+    simp only [he]
+    rcases min_choice (τ k) (T.σ b) with h | h <;> rw [h]
+    · exact hτT k hk
+    · exact hσbT
+  have hae : ∀ k ≤ n, a ≤ e k := fun k hk ↦ by
+    simp only [he]
+    exact le_min (hτa k hk) haσb
+  have he0 : e 0 = a := by simp only [he]; rw [hτ0, min_eq_left haσb]
+  have hen : e n = T.σ b := by simp only [he]; rw [hτn, min_eq_right hσbB]
+  have he_mono : ∀ k < n, e k ≤ e (k + 1) := fun k hk ↦ by
+    simp only [he]
+    exact min_le_min (hτmono k hk) le_rfl
+  have he_le : ∀ k, e k ≤ τ k ∧ e k ≤ T.σ b := fun k ↦ by
+    simp only [he]
+    exact ⟨min_le_left _ _, min_le_right _ _⟩
+  have he_case : ∀ k < n, (τ k ≤ T.σ b ∧ e k = τ k) ∨ (e k = T.σ b ∧ e (k + 1) = T.σ b) := by
+    intro k hk
+    by_cases h : τ k ≤ T.σ b
+    · exact Or.inl ⟨h, by simp only [he]; rw [min_eq_left h]⟩
+    · rw [not_le] at h
+      exact Or.inr ⟨by simp only [he]; rw [min_eq_right h.le],
+        by simp only [he]; rw [min_eq_right (h.le.trans (hτmono k hk))]⟩
+  have hind : ∀ k ≤ n, IntegrableOn F (Ico a (e k)) T.deltaMeasure ∧
+      IntegrableOn G (Ico a (e k)) T.deltaMeasure ∧
+      T.deltaIntegral F a (e k) = riccatiSubst T p x (e k) * u (e k) ^ 2 +
+        T.deltaIntegral G a (e k) := by
+    intro k hk
+    induction k with
+    | zero =>
+      rw [he0, Ico_self, hua]
+      simp
+    | succ k ih =>
+      obtain ⟨iF, iG, eq⟩ := ih (by omega)
+      have hkn : k < n := by omega
+      rcases he_case k hkn with ⟨hτk, hek⟩ | ⟨h1, h2⟩
+      · obtain ⟨jF, jG, jeq, -⟩ := hpiece k hkn (e k) (e (k + 1)) (he_mem k hkn.le)
+          (he_mem (k + 1) hk) hek.ge (he_mono k hkn) (he_le _).1 (he_le _).2 (hae k hkn.le)
+        obtain ⟨iF', sF⟩ := deltaIntegral_add_adjacent_of_integrableOn (hae k hkn.le)
+          (he_mono k hkn) iF jF
+        obtain ⟨iG', sG⟩ := deltaIntegral_add_adjacent_of_integrableOn (hae k hkn.le)
+          (he_mono k hkn) iG jG
+        refine ⟨iF', iG', ?_⟩
+        rw [← sF, ← sG, eq, jeq]
+        ring
+      · rw [h2, ← h1]
+        exact ⟨iF, iG, eq⟩
+  have hzero : (∀ᵐ t ∂(T.deltaMeasure.restrict (Ico a (T.σ b))), G t = 0) →
+      ∀ k ≤ n, ∀ t ∈ T, a ≤ t → t ≤ e k → u t = 0 := by
+    intro hG0 k hk
+    induction k with
+    | zero =>
+      intro t ht h1 h2
+      rw [he0] at h2
+      rw [le_antisymm h2 h1]
+      exact hua
+    | succ k ih =>
+      intro t ht h1 h2
+      have hkn : k < n := by omega
+      by_cases hte : t ≤ e k
+      · exact ih (by omega) t ht h1 hte
+      · rw [not_le] at hte
+        rcases he_case k hkn with ⟨hτk, hek⟩ | ⟨h3, h4⟩
+        · have hsub := (hpiece k hkn (e k) (e (k + 1)) (he_mem k hkn.le) (he_mem (k + 1) hk)
+            hek.ge (he_mono k hkn) (he_le _).1 (he_le _).2 (hae k hkn.le)).2.2.2
+            (ae_restrict_of_ae_restrict_of_subset
+              (Ico_subset_Ico (hae k hkn.le) (he_le _).2) hG0) t ht hte.le h2
+          rw [ih (by omega) (e k) (he_mem k hkn.le) (hae k hkn.le) le_rfl, zero_div] at hsub
+          exact (div_eq_zero_iff.mp hsub).resolve_right
+            (hxpos' t ht h1 (h2.trans (he_le _).2)).1.ne'
+        · rw [h4, ← h3] at h2
+          exact absurd h2 (not_le.mpr hte)
+  -- assemble
+  obtain ⟨iFn, iGn, eqn⟩ := hind n le_rfl
+  rw [hen] at iFn iGn eqn
+  obtain ⟨-, hsplit⟩ := deltaIntegral_add_adjacent_of_integrableOn haσb hσbB iFn
+    (integrableOn_Ico_sigma F hσbT)
+  rw [T.deltaIntegral_sigma F hσbT, smul_eq_mul] at hsplit
+  have hGnn : ∀ t ∈ T, a ≤ t → t < T.σ b → 0 ≤ G t := by
+    intro t ht h1 h2
+    obtain ⟨hx1, hx2⟩ := hxpos' t ht h1 h2.le
+    rw [hG]
+    exact div_nonneg (sq_nonneg _) (mul_pos (mul_pos hx1 (hp t ht)) hx2).le
+  have hGae : 0 ≤ᵐ[T.deltaMeasure.restrict (Ico a (T.σ b))] G := by
+    filter_upwards [ae_restrict_of_ae T.ae_mem_deltaMeasure,
+      ae_restrict_mem measurableSet_Ico] with t htT htI
+    exact hGnn t htT htI.1 htI.2
+  have hGint : 0 ≤ T.deltaIntegral G a (T.σ b) := by
+    rw [T.deltaIntegral_of_le G haσb]
+    exact setIntegral_nonneg_of_ae_restrict hGae
+  have hK : 0 ≤ riccatiSubst T p x (T.σ b) * u (T.σ b) ^ 2 + T.μ (T.σ b) * F (T.σ b) := by
+    by_cases hμ : T.μ (T.σ b) = 0
+    · rw [(T.mu_eq_zero_iff _).mp hμ] at huB
+      rw [huB, hμ]
+      simp
+    · have hlt : T.σ b < T.σ (T.σ b) := lt_of_le_of_ne hσbB
+        (fun h ↦ hμ ((T.mu_eq_zero_iff _).mpr h.symm))
+      have hex : ∃ k, T.σ b < τ k := ⟨n, by rw [hτn]; exact hlt⟩
+      have hk₀ := Nat.find_spec hex
+      have hk₀n : Nat.find hex ≤ n := Nat.find_min' hex (by rw [hτn]; exact hlt)
+      have hk₀0 : Nat.find hex ≠ 0 := by
+        intro h
+        rw [h, hτ0] at hk₀
+        linarith
+      obtain ⟨i, hi⟩ : ∃ i, Nat.find hex = i + 1 := Nat.exists_eq_succ_of_ne_zero hk₀0
+      have hτi : τ i ≤ T.σ b := not_lt.mp (Nat.find_min hex (by omega))
+      rw [hi] at hk₀
+      obtain ⟨-, hvd, huv, hu'v⟩ := hpc i (by omega)
+      have ev := (hvd _ hσbκ).apply_sigma hσbT
+      rw [smul_eq_mul, ← hu'v _ hσbT hτi hk₀,
+        ← huv _ hσbT hτi hk₀.le, ← huv _ hBT (hτi.trans hσbB)
+          (T.sigma_le_of_lt (hτT (i + 1) (by omega)) hk₀), huB] at ev
+      have hμpos : 0 < T.μ (T.σ b) := lt_of_le_of_ne (T.mu_nonneg _) (Ne.symm hμ)
+      have hX := (hxpos' _ hσbT haσb le_rfl)
+      have hpz' := hpz _ hσbκ hX.1.ne'
+      have hP := hp _ hσbT
+      have hu'eq : u' (T.σ b) = -u (T.σ b) / T.μ (T.σ b) := by
+        field_simp
+        linarith
+      have : riccatiSubst T p x (T.σ b) * u (T.σ b) ^ 2 + T.μ (T.σ b) * F (T.σ b) =
+          u (T.σ b) ^ 2 * (p (T.σ b) + T.μ (T.σ b) * riccatiSubst T p x (T.σ b)) /
+            T.μ (T.σ b) := by
+        rw [hF]
+        beta_reduce
+        rw [huB, hu'eq]
+        field_simp
+        ring
+      rw [this, hpz']
+      exact div_nonneg (mul_nonneg (sq_nonneg _) (div_pos (mul_pos hP hX.2) hX.1).le) hμpos.le
+  have hFeq : quadFunctional T p q a b u u' =
+      riccatiSubst T p x (T.σ b) * u (T.σ b) ^ 2 + T.μ (T.σ b) * F (T.σ b) +
+        T.deltaIntegral G a (T.σ b) := by
+    rw [show quadFunctional T p q a b u u' = T.deltaIntegral F a (T.σ (T.σ b)) by
+      rw [hF]; rfl, ← hsplit, eqn]
+    ring
+  refine ⟨by rw [hFeq]; linarith, fun h0 t ht h1 h2 ↦ ?_⟩
+  have hG0 : T.deltaIntegral G a (T.σ b) = 0 := by linarith
+  rw [T.deltaIntegral_of_le G haσb, setIntegral_eq_zero_iff_of_nonneg_ae hGae iGn] at hG0
+  by_cases htb : t ≤ T.σ b
+  · exact hzero (hG0.mono fun r hr ↦ hr) n le_rfl t ht h1 (by rw [hen]; exact htb)
+  · rw [not_le] at htb
+    rw [le_antisymm h2 (T.sigma_le_of_lt ht htb)]
+    exact huB
 
 /-- **Theorem 4.57** (Jacobi's condition). Let `p > 0`. Then (4.1) is disconjugate on
 `[a, σ²(b)]` if and only if `ℱ` is positive definite on `𝒜`. -/
