@@ -428,12 +428,13 @@ theorem exists_isSolution {p q f : ℝ → ℝ} (hyp : SelfAdjointHyp T p q) (hf
     field_simp
 
 /-- Uniqueness on an interval: two solutions of `Lx = f` on `[a, b]` (`b ∈ T^{κ²}`) with the
-same initial values at `a` agree on `[a, σ²(b)]`. -/
-theorem IsSolutionOn.eq_of_initial {p q f x y : ℝ → ℝ} (hyp : SelfAdjointHyp T p q) {a b : ℝ}
+same initial values at `a` agree on `[a, σ²(b)]`, and so do their derivatives at `σ(b)`. -/
+theorem IsSolutionOn.eq_of_initial' {p q f x y : ℝ → ℝ} (hyp : SelfAdjointHyp T p q) {a b : ℝ}
     (ha : a ∈ T) (hb : b ∈ kappa2 T) (hab : a ≤ b) (hx : IsSolutionOn T p q f x a b)
     (hy : IsSolutionOn T p q f y a b) (h0 : x a = y a)
     (h1 : T.deltaDeriv x a = T.deltaDeriv y a) :
-    ∀ t ∈ T, a ≤ t → t ≤ T.σ (T.σ b) → x t = y t := by
+    (∀ t ∈ T, a ≤ t → t ≤ T.σ (T.σ b) → x t = y t) ∧
+      T.deltaDeriv x (T.σ b) = T.deltaDeriv y (T.σ b) := by
   obtain ⟨hc₁, hc₂, hc₃⟩ := hyp.rdContinuous_coeffs
   have hbT : b ∈ T := T.kappa_subset hb.1
   have hbσ : b ≤ T.σ b := T.le_sigma b
@@ -479,7 +480,7 @@ theorem IsSolutionOn.eq_of_initial {p q f x y : ℝ → ℝ} (hyp : SelfAdjointH
     exact (mul_eq_zero.mp this).resolve_left hpσ
   have huσσ : x (T.σ (T.σ b)) - y (T.σ (T.σ b)) = 0 := by
     linear_combination hxσ - hyσ + huσ + T.μ (T.σ b) * hdd
-  intro t ht hat htb
+  refine ⟨fun t ht hat htb ↦ ?_, sub_eq_zero.mp hdd⟩
   rcases le_or_gt t b with h | h
   · exact sub_eq_zero.mp (hI t ht hat h).1
   have h2 : T.σ b ≤ t := T.sigma_le_of_lt ht h
@@ -489,6 +490,15 @@ theorem IsSolutionOn.eq_of_initial {p q f x y : ℝ → ℝ} (hyp : SelfAdjointH
     exact sub_eq_zero.mp huσσ
   · rw [← h3]
     exact sub_eq_zero.mp huσ
+
+/-- Uniqueness on an interval: two solutions of `Lx = f` on `[a, b]` (`b ∈ T^{κ²}`) with the
+same initial values at `a` agree on `[a, σ²(b)]`. -/
+theorem IsSolutionOn.eq_of_initial {p q f x y : ℝ → ℝ} (hyp : SelfAdjointHyp T p q) {a b : ℝ}
+    (ha : a ∈ T) (hb : b ∈ kappa2 T) (hab : a ≤ b) (hx : IsSolutionOn T p q f x a b)
+    (hy : IsSolutionOn T p q f y a b) (h0 : x a = y a)
+    (h1 : T.deltaDeriv x a = T.deltaDeriv y a) :
+    ∀ t ∈ T, a ≤ t → t ≤ T.σ (T.σ b) → x t = y t :=
+  (IsSolutionOn.eq_of_initial' hyp ha hb hab hx hy h0 h1).1
 
 /-- **Theorem 4.5.** The initial value problem has exactly one solution on `T`. -/
 theorem existsUnique_isSolution {p q f : ℝ → ℝ} (hyp : SelfAdjointHyp T p q)

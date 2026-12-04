@@ -225,12 +225,15 @@ theorem disconjugate_of_pos_aux {p q x : ℝ → ℝ} (hyp : SelfAdjointHyp T p 
     ring
   · exact (not_two_genZero_aux hp hx hv hpos hC hpos' h12 g1 g2 hc₀ hρ₁ hρ₂).elim
 
-/-- **Theorem 4.53** (first part). Let `p > 0`. If (4.1) is disconjugate on `[a, σ²(b)]`, then
-(4.1) has a solution that is positive on `[a, σ²(b)]`. -/
-theorem exists_pos_of_disconjugate {p q : ℝ → ℝ} (hyp : SelfAdjointHyp T p q)
+/-- The solutions `u` (`u(a) = 0`, `u^Δ(a) = 1`) and `v` (`v(σ²(b)) = 0`, `v^Δ(σ(b)) = -1`) of a
+disconjugate equation: `u > 0` on `(a, σ²(b)]` and `v > 0` on `[a, σ²(b))`. -/
+theorem exists_pos_pair_of_disconjugate {p q : ℝ → ℝ} (hyp : SelfAdjointHyp T p q)
     (hp : ∀ t ∈ T, 0 < p t) {a b : ℝ} (ha : a ∈ T) (hb : b ∈ kappa2 T) (hab : a ≤ b)
     (hdis : IsDisconjugateOn T p q a (T.σ (T.σ b))) :
-    ∃ x, IsSolution T p q 0 x ∧ ∀ t ∈ T, a ≤ t → t ≤ T.σ (T.σ b) → 0 < x t := by
+    ∃ u v, IsSolution T p q 0 u ∧ IsSolution T p q 0 v ∧ u a = 0 ∧ T.deltaDeriv u a = 1 ∧
+      v (T.σ (T.σ b)) = 0 ∧ T.deltaDeriv v (T.σ b) = -1 ∧
+      (∀ t ∈ T, a < t → t ≤ T.σ (T.σ b) → 0 < u t) ∧
+      ∀ t ∈ T, a ≤ t → t < T.σ (T.σ b) → 0 < v t := by
   set B := T.σ (T.σ b) with hBdef
   have hbT := T.kappa_subset hb.1
   have hσbT := T.sigma_mem hbT
@@ -240,12 +243,6 @@ theorem exists_pos_of_disconjugate {p q : ℝ → ℝ} (hyp : SelfAdjointHyp T p
   have haB : a ≤ B := hab.trans (hbσb.trans hσbB)
   have hak : a ∈ T.kappa := mem_kappa_of_le ha hb.1 hab
   have h0 : T.IsRdContinuous (0 : ℝ → ℝ) := isRdContinuous_const T (0 : ℝ)
-  rcases haB.lt_or_eq with haB' | haB'
-  swap
-  · obtain ⟨w, hw, hw0, -⟩ := exists_isSolution hyp h0 hak 1 0
-    refine ⟨w, hw, fun t _ h1 h2 ↦ ?_⟩
-    rw [le_antisymm (h2.trans haB'.symm.le) h1, hw0]
-    exact one_pos
   have hd0 : ∀ y : ℝ → ℝ, (∀ t ∈ T, y t = 0) → ∀ t ∈ T.kappa, T.deltaDeriv y t = 0 :=
     fun y hy t ht ↦ ((hasDeltaDerivAt_const T (0 : ℝ) t).congr_of_eventuallyEq
       (by filter_upwards [self_mem_nhdsWithin] with s hs using (hy s hs).symm)
@@ -402,15 +399,36 @@ theorem exists_pos_of_disconjugate {p q : ℝ → ℝ} (hyp : SelfAdjointHyp T p
           with s hs1 hs2
         exact (hnext s hs2.1 hs2.2 hs1.le (hat.trans (le_of_lt hs2.2)) hs1).le
       exact lt_of_le_of_ne hge fun h ↦ hnv t htB ⟨ht, hat, htB.le, Or.inl h.symm⟩
+  exact ⟨u, v, hu, hv, hu0, hu1, hvB, hv1, fun t ht hat htB ↦ hupos t ht hat.le htB hat,
+    fun t ht hat htB ↦ hvpos t ht htB.le hat htB⟩
+
+/-- **Theorem 4.53** (first part). Let `p > 0`. If (4.1) is disconjugate on `[a, σ²(b)]`, then
+(4.1) has a solution that is positive on `[a, σ²(b)]`. -/
+theorem exists_pos_of_disconjugate {p q : ℝ → ℝ} (hyp : SelfAdjointHyp T p q)
+    (hp : ∀ t ∈ T, 0 < p t) {a b : ℝ} (ha : a ∈ T) (hb : b ∈ kappa2 T) (hab : a ≤ b)
+    (hdis : IsDisconjugateOn T p q a (T.σ (T.σ b))) :
+    ∃ x, IsSolution T p q 0 x ∧ ∀ t ∈ T, a ≤ t → t ≤ T.σ (T.σ b) → 0 < x t := by
+  set B := T.σ (T.σ b) with hBdef
+  have haB : a ≤ B := hab.trans ((T.le_sigma b).trans (T.le_sigma _))
+  have hak : a ∈ T.kappa := mem_kappa_of_le ha hb.1 hab
+  have h0 : T.IsRdContinuous (0 : ℝ → ℝ) := isRdContinuous_const T (0 : ℝ)
+  rcases haB.lt_or_eq with haB' | haB'
+  swap
+  · obtain ⟨w, hw, hw0, -⟩ := exists_isSolution hyp h0 hak 1 0
+    refine ⟨w, hw, fun t _ h1 h2 ↦ ?_⟩
+    rw [le_antisymm (h2.trans haB'.symm.le) h1, hw0]
+    exact one_pos
+  obtain ⟨u, v, hu, hv, hu0, -, hvB, -, hupos, hvpos⟩ :=
+    exists_pos_pair_of_disconjugate hyp hp ha hb hab hdis
   refine ⟨fun s ↦ 1 * u s + 1 * v s, hu.linear_comb hv 1 1, fun t ht h1 h2 ↦ ?_⟩
   simp only [one_mul]
   rcases h1.lt_or_eq with hat | rfl
   · rcases h2.lt_or_eq with htB | rfl
-    · linarith [hupos t ht h1 h2 hat, hvpos t ht h2 h1 htB]
+    · linarith [hupos t ht hat h2, hvpos t ht h1 htB]
     · rw [hvB]
-      linarith [hupos _ ht h1 le_rfl hat]
+      linarith [hupos _ ht hat le_rfl]
   · rw [hu0]
-    linarith [hvpos _ ht h2 le_rfl haB']
+    linarith [hvpos _ ht le_rfl haB']
 
 /-- **Theorem 4.53** (second part). Let `p > 0`. If (4.1) has a solution that is positive on
 `[c, d]`, then (4.1) is disconjugate on `[c, d]`. -/
