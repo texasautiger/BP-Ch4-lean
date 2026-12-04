@@ -744,6 +744,304 @@ theorem genZeros_eq_of_eq_mul {x y : ℝ → ℝ} {c : ℝ} (hc : c ≠ 0) (h : 
     constructor <;> intro h' <;> nlinarith
   rw [e, mul_eq_zero, or_iff_right hc, e2]
 
+/-! ### Theorems 4.104 and 4.108: Rayleigh quotient bounds via Theorem 4.102 -/
+
+include P in
+theorem deltaDeriv_sum {ι : Type*} (s : Finset ι) {y₀ : ℝ → ℝ} (hy₀ : IsInD T 1 y₀)
+    (c : ι → ℝ) {f : ι → ℝ → ℝ} (hf : ∀ i, IsInD T 1 (f i)) {t : ℝ} (ht : t ∈ T.kappa) :
+    T.deltaDeriv (fun t ↦ ∑ i ∈ s, c i * f i t) t = ∑ i ∈ s, c i * T.deltaDeriv (f i) t := by
+  classical
+  induction s using Finset.induction_on with
+  | empty =>
+    simp only [Finset.sum_empty]
+    exact (hasDeltaDerivAt_const T (0 : ℝ) t).deltaDeriv_eq ht
+  | insert j s hj ih =>
+    rw [Finset.sum_insert hj, deltaDeriv_eq_comb (hf j) (P.isInD_sum s hy₀ (c := c) hf).1 ht
+      (c := c j) (d := 1) (fun r _ ↦ by rw [Finset.sum_insert hj, one_mul]), ih, one_mul]
+
+theorem isInD_zero {y : ℝ → ℝ} (hy : IsInD T 1 y) : IsInD T 1 (fun _ ↦ (0 : ℝ)) := by
+  have h := hy.linear_comb hy 0 0
+  simpa only [zero_mul, add_zero] using h
+
+/-- `⟨L(y) + λy^σ, y^σ⟩ = ⟨L(y), y^σ⟩ + λ‖y^σ‖²`. -/
+theorem inner_L_add {y : ℝ → ℝ} (hy : IsInD T 1 y) (lam : ℝ) :
+    P.inner (fun t ↦ L T 1 P.q y t + lam * y (T.σ t)) (fun t ↦ y (T.σ t)) =
+      P.inner (L T 1 P.q y) (fun t ↦ y (T.σ t)) +
+        lam * P.inner (fun t ↦ y (T.σ t)) (fun t ↦ y (T.σ t)) := by
+  obtain ⟨g, hg, hge⟩ := hy.4
+  have hys := isRdContinuous_sigma hy.continuousOn
+  have hF1 : T.IsRdContinuous (fun t ↦ (g t + P.q t * y (T.σ t)) * y (T.σ t)) :=
+    (hg.add (P.rdContinuous_q.mul hys)).mul hys
+  have hF2 : T.IsRdContinuous (fun t ↦ y (T.σ t) * y (T.σ t)) := hys.mul hys
+  have hL : ∀ t ∈ T, T.ρ P.a ≤ t → t < P.b →
+      L T 1 P.q y t = g t + P.q t * y (T.σ t) := fun t ht _ h2 ↦ by
+    rw [L, hge t (P.mem_kappa2_of_lt_b ht h2)]
+  have hab := P.rho_a_lt_b.le
+  unfold inner
+  rw [deltaIntegral_congr_Ico hab (g := fun t ↦ (g t + P.q t * y (T.σ t)) * y (T.σ t) +
+      lam * (y (T.σ t) * y (T.σ t))) (fun t ht h1 h2 ↦ by dsimp only; rw [hL t ht h1 h2]; ring),
+    deltaIntegral_congr_Ico hab (f := fun t ↦ L T 1 P.q y t * y (T.σ t))
+      (g := fun t ↦ (g t + P.q t * y (T.σ t)) * y (T.σ t))
+      (fun t ht h1 h2 ↦ by rw [hL t ht h1 h2]),
+    T.deltaIntegral_add hF1 (hF2.const_mul lam) P.rho_a_mem P.b_mem_T,
+    T.deltaIntegral_const_mul]
+
+theorem inner_self_of_norm {f : ℝ → ℝ} (h : P.norm f = 1) : P.inner f f = 1 :=
+  Real.sqrt_eq_one.1 h
+
+theorem inner_self_pos {f : ℝ → ℝ} (h : P.norm f ≠ 0) : 0 < P.inner f f :=
+  Real.sqrt_ne_zero'.1 h
+
+/-- From `0 ≤ -⟨L(y) + λy^σ, y^σ⟩` to `λ ≤ R(y)`. -/
+theorem le_rayleigh {y : ℝ → ℝ} (hy : IsInD T 1 y) (hy0 : P.norm (fun t ↦ y (T.σ t)) ≠ 0)
+    {lam : ℝ} (h : 0 ≤ -P.inner (fun t ↦ L T 1 P.q y t + lam * y (T.σ t)) (fun t ↦ y (T.σ t))) :
+    lam ≤ P.rayleigh y := by
+  have hN := P.inner_self_pos hy0
+  rw [P.inner_L_add hy] at h
+  rw [rayleigh, norm, Real.sq_sqrt hN.le, le_div_iff₀ hN]
+  linarith
+
+/-- Theorem 4.102 with the boundary terms removed by the boundary conditions, when the
+combination `X = y + ∑ β_ν x_ν` vanishes at the zeros and has `W(X, x) = 0` at the nodes of
+`x = x(·, λ)` in `(a, b)`. -/
+theorem picone_constrained {k : ℕ} {lam : ℝ} {ρs : Fin k → ℝ} {xs : Fin k → ℝ → ℝ}
+    (hxs : ∀ i, IsSolution T 1 (fun t ↦ P.q t + ρs i) 0 (xs i))
+    (hon : ∀ i j, P.inner (fun t ↦ xs i (T.σ t)) (fun t ↦ xs j (T.σ t)) =
+      if i = j then 1 else 0)
+    (hxsa : ∀ i, P.Ra (xs i) = 0) {c d : ℝ} (hcd : c ^ 2 + d ^ 2 ≠ 0)
+    (hxsb : ∀ i, c * xs i P.b + d * T.deltaDeriv (xs i) P.b = 0)
+    (hxb : d = 0 ∨ c * P.sol lam P.b + d * T.deltaDeriv (P.sol lam) P.b = 0)
+    {y : ℝ → ℝ} (hy : IsInD T 1 y) (hya : P.Ra y = 0)
+    (hyb : c * y P.b + d * T.deltaDeriv y P.b = 0)
+    (horth : ∀ i, P.inner (fun t ↦ y (T.σ t)) (fun t ↦ xs i (T.σ t)) = 0) {βs : Fin k → ℝ}
+    (hz : ∀ t ∈ T, P.a < t → t < P.b → P.sol lam t = 0 → y t + ∑ i, βs i * xs i t = 0)
+    (hw : ∀ t ∈ T, P.a ≤ t → t < P.b → P.sol lam t * P.sol lam (T.σ t) < 0 →
+      wronskian T (fun s ↦ y s + ∑ i, βs i * xs i s) (P.sol lam) t = 0) :
+    ∑ i, βs i ^ 2 * (lam - ρs i) ≤
+      -P.inner (fun t ↦ L T 1 P.q y t + lam * y (T.σ t)) (fun t ↦ y (T.σ t)) := by
+  have hx := P.sol_isSolution lam
+  have hxsD : ∀ i, IsInD T 1 (xs i) := fun i ↦ (hxs i).1
+  have hhD := (P.isInD_sum Finset.univ hy (c := βs) hxsD).1
+  have hΔh : ∀ t ∈ T.kappa, T.deltaDeriv (fun t ↦ ∑ i, βs i * xs i t) t =
+      ∑ i, βs i * T.deltaDeriv (xs i) t := fun t ht ↦ P.deltaDeriv_sum _ hy βs hxsD ht
+  have hΔX : ∀ t ∈ T.kappa, T.deltaDeriv (fun s ↦ y s + ∑ i, βs i * xs i s) t =
+      T.deltaDeriv y t + ∑ i, βs i * T.deltaDeriv (xs i) t := fun t ht ↦ by
+    rw [deltaDeriv_eq_comb hy hhD ht (c := 1) (d := 1) (fun s _ ↦ by ring), hΔh t ht]
+    ring
+  have hbc : ∀ u v t, (∀ i, u * xs i t + v * T.deltaDeriv (xs i) t = 0) →
+      u * ∑ i, βs i * xs i t + v * ∑ i, βs i * T.deltaDeriv (xs i) t = 0 := by
+    intro u v t h
+    rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
+    exact Finset.sum_eq_zero fun i _ ↦ by linear_combination βs i * h i
+  have hk := P.rho_a_mem_kappa
+  have hya' : P.α * y (T.ρ P.a) + P.β * T.deltaDeriv y (T.ρ P.a) = 0 := hya
+  have hhA := hbc P.α P.β (T.ρ P.a) hxsa
+  have hhB := hbc c d P.b hxsb
+  have hxA : P.α * P.sol lam (T.ρ P.a) + P.β * T.deltaDeriv (P.sol lam) (T.ρ P.a) = 0 := by
+    rw [P.sol_rho_a, P.deltaDeriv_sol_rho_a]; ring
+  have hXA : P.α * (y (T.ρ P.a) + ∑ i, βs i * xs i (T.ρ P.a)) +
+      P.β * (T.deltaDeriv y (T.ρ P.a) + ∑ i, βs i * T.deltaDeriv (xs i) (T.ρ P.a)) = 0 := by
+    linear_combination hya' + hhA
+  have hXB : c * (y P.b + ∑ i, βs i * xs i P.b) +
+      d * (T.deltaDeriv y P.b + ∑ i, βs i * T.deltaDeriv (xs i) P.b) = 0 := by
+    linear_combination hyb + hhB
+  have hWA : wronskian T (fun s ↦ y s + ∑ i, βs i * xs i s) (P.sol lam) (T.ρ P.a) = 0 := by
+    rw [wronskian, hΔX _ hk]
+    exact wronskian_eq_zero_of_bc P.ab_ne_zero hXA hxA
+  have hd0 : P.sol lam P.b = 0 → d = 0 := fun h0 ↦ by
+    rcases hxb with hd | h
+    · exact hd
+    · rw [h0, mul_zero, zero_add] at h
+      exact (mul_eq_zero.1 h).resolve_right (P.deltaDeriv_b_ne_zero h0)
+  have hXb0 : d = 0 → y P.b + ∑ i, βs i * xs i P.b = 0 := fun hd ↦ by
+    have hc : c ≠ 0 := fun hc ↦ hcd (by rw [hc, hd]; ring)
+    rw [hd, zero_mul, add_zero] at hXB
+    exact (mul_eq_zero.1 hXB).resolve_left hc
+  have hker : ∀ t ∈ T, T.ρ P.a ≤ t → t ≤ P.b → P.sol lam t = 0 →
+      y t + ∑ i, βs i * xs i t = 0 := by
+    intro t ht h1 h2 h0
+    rcases lt_or_ge t P.a with hta | hat
+    · have e : t = T.ρ P.a := le_antisymm (T.le_rho_of_lt ht hta) h1
+      subst e
+      rw [P.sol_rho_a] at h0
+      have hα : P.α ≠ 0 := fun h ↦ P.ab_ne_zero (by rw [h, h0]; ring)
+      rw [h0, zero_mul, add_zero] at hXA
+      exact (mul_eq_zero.1 hXA).resolve_left hα
+    rcases hat.lt_or_eq with hat | hat
+    · rcases h2.lt_or_eq with h2 | h2
+      · exact hz t ht hat h2 h0
+      · subst h2; exact hXb0 (hd0 h0)
+    · subst hat
+      rw [P.sol_a] at h0
+      have hα : P.α ≠ 0 := fun h ↦ P.ab_ne_zero (by
+        rw [h, zero_mul, sub_zero] at h0; rw [h, h0]; ring)
+      have hσ := P.sigma_rho_a
+      have e1 := sol_sigma hy hk
+      have e2 := sol_sigma hhD hk
+      rw [hσ] at e1 e2
+      rw [e1, e2, hΔh _ hk]
+      refine (mul_eq_zero.1 ?_).resolve_left hα
+      linear_combination hXA -
+        (T.deltaDeriv y (T.ρ P.a) + ∑ i, βs i * T.deltaDeriv (xs i) (T.ρ P.a)) * h0
+  have hnode : ∀ t ∈ T, T.ρ P.a ≤ t → t < P.b → P.sol lam t * P.sol lam (T.σ t) < 0 →
+      wronskian T (fun s ↦ y s + ∑ i, βs i * xs i s) (P.sol lam) t = 0 := by
+    intro t ht h1 h2 hneg
+    rcases lt_or_ge t P.a with hta | hat
+    · rw [le_antisymm (T.le_rho_of_lt ht hta) h1]; exact hWA
+    · exact hw t ht hat h2 hneg
+  have hpic := P.extended_picone_le hx hxs hy horth hon hker hnode
+  dsimp only at hpic
+  have hb1 : (y P.b + ∑ i, βs i * xs i P.b) * (P.sol lam P.b)⁻¹ *
+      wronskian T (fun s ↦ y s + ∑ i, βs i * xs i s) (P.sol lam) P.b = 0 := by
+    rcases hxb with hd | h
+    · rw [hXb0 hd, zero_mul, zero_mul]
+    · rw [wronskian, hΔX _ P.b_mem, wronskian_eq_zero_of_bc hcd hXB h, mul_zero]
+  have hb2 : wronskian T (fun t ↦ ∑ i, βs i * xs i t) y P.b = 0 := by
+    rw [wronskian, hΔh _ P.b_mem]
+    exact wronskian_eq_zero_of_bc hcd hhB hyb
+  have ha1 : (y (T.ρ P.a) + ∑ i, βs i * xs i (T.ρ P.a)) * (P.sol lam (T.ρ P.a))⁻¹ *
+      wronskian T (fun s ↦ y s + ∑ i, βs i * xs i s) (P.sol lam) (T.ρ P.a) = 0 := by
+    rw [hWA, mul_zero]
+  have ha2 : wronskian T (fun t ↦ ∑ i, βs i * xs i t) y (T.ρ P.a) = 0 := by
+    rw [wronskian, hΔh _ hk]
+    exact wronskian_eq_zero_of_bc P.ab_ne_zero hhA hya'
+  rw [hb1, hb2, ha1, ha2] at hpic
+  linarith
+
+omit P in
+theorem deltaDeriv_zero_fun {t : ℝ} (ht : t ∈ T.kappa) : T.deltaDeriv (fun _ ↦ (0 : ℝ)) t = 0 :=
+  (hasDeltaDerivAt_const T (0 : ℝ) t).deltaDeriv_eq ht
+
+theorem inner_zero_left (f : ℝ → ℝ) : P.inner (fun _ ↦ 0) f = 0 := by
+  simp only [inner, zero_mul]
+  rw [T.deltaIntegral_const P.rho_a_mem P.b_mem_T, smul_zero]
+
+theorem inner_zero_right (f : ℝ → ℝ) : P.inner f (fun _ ↦ 0) = 0 := by
+  simp only [inner, mul_zero]
+  rw [T.deltaIntegral_const P.rho_a_mem P.b_mem_T, smul_zero]
+
+/-- Theorem 4.102 applied as in the proofs of Theorems 4.103 and 4.104: if `x = x(·, λ)` has
+exactly `k` generalized zeros in `(a, b)` and `ρ_ν < λ`, then `⟨L(y) + λy^σ, y^σ⟩ ≤ 0` for every
+admissible `y ⊥ x_ν`. The coefficients `β_ν` come from the invertibility of the matrix `Z*`. -/
+theorem picone_bound {k : ℕ} {lam : ℝ} {ρs : Fin k → ℝ} {xs : Fin k → ℝ → ℝ}
+    (hxs : ∀ i, IsSolution T 1 (fun t ↦ P.q t + ρs i) 0 (xs i))
+    (hon : ∀ i j, P.inner (fun t ↦ xs i (T.σ t)) (fun t ↦ xs j (T.σ t)) =
+      if i = j then 1 else 0)
+    (hxsa : ∀ i, P.Ra (xs i) = 0) {c d : ℝ} (hcd : c ^ 2 + d ^ 2 ≠ 0)
+    (hxsb : ∀ i, c * xs i P.b + d * T.deltaDeriv (xs i) P.b = 0)
+    (hxb : d = 0 ∨ c * P.sol lam P.b + d * T.deltaDeriv (P.sol lam) P.b = 0)
+    (hlt : ∀ i, ρs i < lam) (hn : (P.genZeros (P.sol lam)).encard = k)
+    {y : ℝ → ℝ} (hy : IsInD T 1 y) (hya : P.Ra y = 0)
+    (hyb : c * y P.b + d * T.deltaDeriv y P.b = 0)
+    (horth : ∀ i, P.inner (fun t ↦ y (T.σ t)) (fun t ↦ xs i (T.σ t)) = 0) :
+    0 ≤ -P.inner (fun t ↦ L T 1 P.q y t + lam * y (T.σ t)) (fun t ↦ y (T.σ t)) := by
+  classical
+  have hxsD : ∀ i, IsInD T 1 (xs i) := fun i ↦ (hxs i).1
+  have hfin : (P.genZeros (P.sol lam)).Finite := Set.finite_of_encard_eq_coe hn
+  have : Finite (P.genZeros (P.sol lam)) := hfin.to_subtype
+  have hcard : Nat.card (P.genZeros (P.sol lam)) = k := by
+    rw [Nat.card_coe_set_eq, Set.ncard_def, hn, ENat.toNat_natCast]
+  let e : Fin k ≃ P.genZeros (P.sol lam) :=
+    (finCongr hcard.symm).trans (Finite.equivFin _).symm
+  let φ : ℝ → (ℝ → ℝ) → ℝ := fun t z ↦
+    if P.sol lam t = 0 then z t else wronskian T z (P.sol lam) (T.ρ t)
+  have hGk : ∀ t ∈ P.genZeros (P.sol lam), T.ρ t ∈ T.kappa := by
+    rintro t ⟨ht, ⟨-, h, -⟩ | ⟨-, h, -⟩⟩
+    · exact P.mem_kappa_of_le_b (T.rho_mem ht) ((T.rho_le t).trans h.le)
+    · exact P.mem_kappa_of_le_b (T.rho_mem ht) ((T.rho_le t).trans h)
+  have hφ : ∀ t ∈ P.genZeros (P.sol lam), ∀ y' : ℝ → ℝ, IsInD T 1 y' → ∀ βs : Fin k → ℝ,
+      φ t (fun s ↦ y' s + ∑ i, βs i * xs i s) = φ t y' + ∑ i, βs i * φ t (xs i) := by
+    intro t htG y' hy' βs
+    have hsD := (P.isInD_sum Finset.univ hy' (c := βs) hxsD).1
+    simp only [φ]
+    split_ifs with h0
+    · rfl
+    · have hk := hGk t htG
+      rw [wronskian, deltaDeriv_eq_comb hy' hsD hk (z := fun s ↦ y' s + ∑ i, βs i * xs i s)
+        (c := 1) (d := 1) (fun s _ ↦ by ring), P.deltaDeriv_sum _ hy' βs hxsD hk]
+      have e1 : ∑ i, βs i * wronskian T (xs i) (P.sol lam) (T.ρ t) =
+          (∑ i, βs i * xs i (T.ρ t)) * T.deltaDeriv (P.sol lam) (T.ρ t) -
+            (∑ i, βs i * T.deltaDeriv (xs i) (T.ρ t)) * P.sol lam (T.ρ t) := by
+        rw [Finset.sum_mul, Finset.sum_mul, ← Finset.sum_sub_distrib]
+        exact Finset.sum_congr rfl fun i _ ↦ by rw [wronskian]; ring
+      rw [e1, wronskian]
+      ring
+  have hcon : ∀ y' : ℝ → ℝ, ∀ βs : Fin k → ℝ,
+      (∀ j, φ (e j) (fun s ↦ y' s + ∑ i, βs i * xs i s) = 0) →
+      (∀ t ∈ T, P.a < t → t < P.b → P.sol lam t = 0 → y' t + ∑ i, βs i * xs i t = 0) ∧
+      (∀ t ∈ T, P.a ≤ t → t < P.b → P.sol lam t * P.sol lam (T.σ t) < 0 →
+        wronskian T (fun s ↦ y' s + ∑ i, βs i * xs i s) (P.sol lam) t = 0) := by
+    intro y' βs h
+    constructor
+    · intro t ht h1 h2 h0
+      have htG : t ∈ P.genZeros (P.sol lam) := ⟨ht, Or.inl ⟨h1, h2, h0⟩⟩
+      have := h (e.symm ⟨t, htG⟩)
+      rw [Equiv.apply_symm_apply] at this
+      simpa only [φ, ite_eq_left h0] using this
+    · intro t ht h1 h2 hneg
+      rcases T.sigma_eq_self_or_isRightScattered ht with hσ | hrs
+      · rw [hσ] at hneg; nlinarith [mul_self_nonneg (P.sol lam t)]
+      have hσ0 : P.sol lam (T.σ t) ≠ 0 := right_ne_zero_of_mul hneg.ne
+      have htG : T.σ t ∈ P.genZeros (P.sol lam) :=
+        ⟨T.sigma_mem ht, Or.inr ⟨h1.trans_lt hrs.lt_sigma, T.sigma_le_of_lt P.b_mem_T h2,
+          T.isLeftScattered_sigma_of_isRightScattered hrs,
+          by rw [T.rho_sigma_of_isRightScattered hrs]; exact hneg⟩⟩
+      have := h (e.symm ⟨T.σ t, htG⟩)
+      rw [Equiv.apply_symm_apply] at this
+      simpa only [φ, ite_eq_right hσ0, T.rho_sigma_of_isRightScattered hrs] using this
+  have h0D := isInD_zero hy
+  have hφ0 : ∀ t, φ t (fun _ ↦ 0) = 0 ∨ t ∉ P.genZeros (P.sol lam) := by
+    intro t
+    by_cases htG : t ∈ P.genZeros (P.sol lam)
+    · left
+      simp only [φ]
+      split_ifs
+      · rfl
+      · rw [wronskian, deltaDeriv_zero_fun (hGk t htG)]; ring
+    · exact Or.inr htG
+  have hinj : Function.Injective (Matrix.of fun j i ↦ φ (e j) (xs i)).mulVec := by
+    intro β β' hββ
+    have hc : ∀ j, φ (e j) (fun s ↦ (fun _ ↦ (0 : ℝ)) s + ∑ i, (β - β') i * xs i s) = 0 := by
+      intro j
+      rw [hφ _ (e j).2 _ h0D]
+      have h1 := congrFun hββ j
+      simp only [Matrix.mulVec, dotProduct, Matrix.of_apply] at h1
+      rcases hφ0 (e j) with h | h
+      · rw [h, zero_add]
+        simp only [Pi.sub_apply, sub_mul, Finset.sum_sub_distrib]
+        rw [sub_eq_zero]
+        simpa only [mul_comm] using h1
+      · exact absurd (e j).2 h
+    obtain ⟨hz, hw⟩ := hcon _ _ hc
+    have key := P.picone_constrained hxs hon hxsa hcd hxsb hxb h0D
+      (by simp [Ra, deltaDeriv_zero_fun P.rho_a_mem_kappa])
+      (by simp [deltaDeriv_zero_fun P.b_mem]) (fun i ↦ P.inner_zero_left _) hz hw
+    simp only [mul_zero, add_zero] at key
+    rw [P.inner_zero_right, neg_zero] at key
+    have hnn : ∀ i ∈ Finset.univ, 0 ≤ (β - β') i ^ 2 * (lam - ρs i) :=
+      fun i _ ↦ mul_nonneg (sq_nonneg _) (sub_pos.2 (hlt i)).le
+    have hsum0 := (Finset.sum_eq_zero_iff_of_nonneg hnn).1
+      (le_antisymm key (Finset.sum_nonneg hnn))
+    funext i
+    rcases mul_eq_zero.1 (hsum0 i (Finset.mem_univ i)) with h | h
+    · rw [Pi.sub_apply, sq_eq_zero_iff, sub_eq_zero] at h
+      exact h
+    · linarith [hlt i]
+  obtain ⟨β, hβ⟩ := Matrix.mulVec_surjective_iff_isUnit.2
+    (Matrix.mulVec_injective_iff_isUnit.1 hinj) (fun j ↦ -φ (e j) y)
+  have hc : ∀ j, φ (e j) (fun s ↦ y s + ∑ i, β i * xs i s) = 0 := by
+    intro j
+    rw [hφ _ (e j).2 _ hy]
+    have h1 := congrFun hβ j
+    simp only [Matrix.mulVec, dotProduct, Matrix.of_apply] at h1
+    simp only [mul_comm (β _)]
+    rw [h1, add_neg_cancel]
+  obtain ⟨hz, hw⟩ := hcon _ _ hc
+  have key := P.picone_constrained hxs hon hxsa hcd hxsb hxb hy hya hyb horth hz hw
+  have hnn : 0 ≤ ∑ i, β i ^ 2 * (lam - ρs i) :=
+    Finset.sum_nonneg fun i _ ↦ mul_nonneg (sq_nonneg _) (sub_pos.2 (hlt i)).le
+  linarith
+
 /-- **Theorem 4.104.** Let `λ*_1 < ⋯ < λ*_k` be the first `k` eigenvalues of (4.52), with
 eigenfunctions `x*_ν`, `‖x*_ν^σ‖ = 1`. If `y ∈ 𝔻`, `R_a(y) = 0`, `y(b) = 0`, `y^σ ≠ 0` and
 `y^σ ⊥ x*_ν^σ` for `ν ≤ k`, then (4.52) has a `(k+1)`-st eigenvalue `λ*_{k+1} ≤ R(y)`. -/
