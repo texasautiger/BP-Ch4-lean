@@ -201,8 +201,10 @@ $\mathcal{A} = \{u \in C^1_{\mathrm{prd}} : u(a) = u(\sigma^2(b)) = 0\}$.
   BPCh4.disconjugate_iff_exists_pos}
 \uses{def:genzero, thm:4_30}
 For $p > 0$: disconjugacy on $[a, \sigma^2(b)]$ iff a positive solution exists there.
+A solution positive on $[c, d]$ with $c \in \T$ gives disconjugacy on $[c, d]$.
 \end{theorem}
 \begin{proof}
+\leanok
 $u + v$ with $u(a) = 0$, $v(\sigma^2(b)) = 0$; conversely $(v/u)^\ddelta = C/(p u u^\sigma)$ is
 of one sign.
 \end{proof}
@@ -215,6 +217,7 @@ $(zu^2)^\ddelta = p(u^\ddelta)^2 - q(u^\sigma)^2 - (zu^\sigma - (p + \mu z)u^\dd
 for $p > 0$, disconjugacy on $[a, \sigma^2(b)]$ iff $\mathcal{F}$ is positive definite.
 \end{theorem}
 \begin{proof}
+\leanok
 Integrate Picone's identity over the partition of $u$; conversely use the cut-off function
 of Theorem 4.56.
 \end{proof}
@@ -231,9 +234,11 @@ $\omega = \sup \T$, with $\rho(\omega) = \omega$ if $\omega < \infty$; limits al
 \lean{BPCh4.polya_factorization, BPCh4.polya_factorization_pos, BPCh4.trench_factorization,
   BPCh4.exists_recessive, BPCh4.leighton_wintner}
 \uses{def:end, thm:4_53, def:osc}
-Factorizations $Lx = \rho_1^\sigma\{\rho_2(\rho_1 x)^\ddelta\}^\ddelta$ and their consequences.
+Factorizations $Lx = \rho_1^\sigma\{\rho_2(\rho_1 x)^\ddelta\}^\ddelta$ and their consequences
+(for Theorems 4.60 and 4.61, with $a < \omega$).
 \end{theorem}
 \begin{proof}
+\leanok
 Lagrange identity with $u$; Trench's modification of $\rho_2$ by $\int_t^\omega 1/\rho_2$.
 \end{proof}
 
