@@ -106,6 +106,17 @@ printed page.
 17. **Theorems 4.60, 4.61** are stated for both `ω = ∞` and `ω < ∞` with `ρ(ω) = ω`, limits
     along `T` (`BPCh4.endFilter`).
 
+29. **Theorem 4.53, converse.** "A positive solution on a subinterval `I` gives disconjugacy on
+    `I`" needs the left end `c` of `I = [c, d]` to be a point of `T` (`BPCh4.disconjugate_of_pos`):
+    a generalized zero at `t > c` may come from a sign change between `ρ(t) < c` and `t`, where
+    the positive solution is not controlled. For Exercise 4.58 the solution `x = 1` is positive on
+    all of `T` and no such hypothesis is needed (`BPCh4.disconjugate_q_zero`).
+
+30. **Theorem 4.64 (Leighton–Wintner)** is proved without recessive solutions: if `x > 0` on
+    `[t₀, ∞)`, the Riccati inequality gives `x^Δ < 0` on some `[T₁, ∞)`; at a minimum `m ≥ T₁` of
+    `Q(t) = ∫_a^t q`, the function `p x^Δ + (∫_m^t q) x` is nonincreasing, so
+    `x(t) ≤ x(m) + p(m) x^Δ(m) ∫_m^t Δs/p → -∞` (`BPCh4.leighton_wintner`).
+
 ## §4.4
 
 18. **Boundary value problems** are posed for solutions on `[a, b]` (`BPCh4.IsSolutionOn`,
