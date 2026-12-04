@@ -1,0 +1,28 @@
+\documentclass{report}
+
+\usepackage{amssymb, amsthm, amsmath}
+\usepackage{hyperref}
+\usepackage[showmore, dep_graph]{blueprint}
+
+\input{macros/common}
+\input{macros/web}
+
+\home{https://texasautiger.github.io/BP-Ch4-lean}
+\github{https://github.com/texasautiger/BP-Ch4-lean}
+\dochome{https://texasautiger.github.io/BP-Ch4-lean/docs}
+
+\newtheorem{theorem}{Theorem}[chapter]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+
+\title{Bohner--Peterson, Chapter 4: Self-Adjoint Equations --- Lean 4 Blueprint}
+\author{John M. Davis}
+
+\begin{document}
+\maketitle
+\input{content}
+\end{document}
