@@ -167,6 +167,10 @@ theorem IsSolution.add_homogeneous {p q f x y : ℝ → ℝ} (hx : IsSolution T 
   have e2 : (fun s ↦ 1 * x s + 1 * y s) = fun s ↦ x s + y s := by funext s; ring
   rwa [e1, e2] at h
 
+/-- Functions in `𝔻` are continuous on `T`. -/
+theorem IsInD.continuousOn {p x : ℝ → ℝ} (hx : IsInD T p x) : ContinuousOn x (T : Set ℝ) :=
+  T.continuousOn_of_hasDeltaDerivAt (fun t ht ↦ (hx.1 t ht).hasDeltaDerivAt)
+
 /-- Points of `T` below a point of `T^κ` lie in `T^κ`. -/
 theorem mem_kappa_of_le {s t : ℝ} (hs : s ∈ T) (ht : t ∈ T.kappa) (hst : s ≤ t) :
     s ∈ T.kappa := by

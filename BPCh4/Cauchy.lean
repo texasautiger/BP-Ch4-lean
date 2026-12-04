@@ -92,10 +92,6 @@ theorem isSolution_of_quasiDeriv_eq_const {p x : ℝ → ℝ} (c : ℝ)
     fun t ht ↦ ?_⟩
   simp [L, (hq t ht).deltaDeriv_eq ht.1]
 
-/-- Solutions are continuous on `T`. -/
-theorem IsInD.continuousOn {p x : ℝ → ℝ} (hx : IsInD T p x) : ContinuousOn x (T : Set ℝ) :=
-  T.continuousOn_of_hasDeltaDerivAt (fun t ht ↦ (hx.1 t ht).hasDeltaDerivAt)
-
 /-- A fundamental system normalized at `a ∈ T^κ`: `u(a) = 1`, `u^Δ(a) = 0`, `v(a) = 0`,
 `v^Δ(a) = 1`, with `p W(u, v) = p(a)` on `T^κ`. -/
 theorem exists_fundamental {p q : ℝ → ℝ} (hyp : SelfAdjointHyp T p q) {a : ℝ}

@@ -155,10 +155,12 @@ $p(\rho(t)) x(\rho(t)) x(t) < 0$. $Rz = z^\ddelta + q + z^2/(p + \mu z)$.
   BPCh4.riccati_of_no_genZero, BPCh4.p_add_mu_mul_pos_of_no_genZero,
   BPCh4.exists_pos_solution_iff_riccati, BPCh4.L_eq_sigma_mul_riccati}
 \uses{def:genzero, thm:4_5}
-$z = px^\ddelta/x$ solves $Rz = 0$; $p + \mu z > 0$ when $p > 0$; $Lx = x^\sigma Rz$; for
+For $p > 0$, the principal solution at $a$ of a disconjugate equation satisfies
+$p x x^\sigma > 0$ on $(a, b]^\kappa$. $z = px^\ddelta/x$ solves $Rz = 0$; $p + \mu z > 0$ when $p > 0$; $Lx = x^\sigma Rz$; for
 $p > 0$, (4.1) has a positive solution iff $Rz = 0$ has a solution with $p + \mu z > 0$.
 \end{theorem}
 \begin{proof}
+\leanok
 Quotient rule; for the converse take $x = e_{z/p}(\cdot, t_0)$.
 \end{proof}
 
@@ -179,6 +181,7 @@ Every nontrivial solution has infinitely many generalized zeros in $[a, \infty)$
 Oscillation criteria of Wintner and Erbe--Peterson type.
 \end{theorem}
 \begin{proof}
+\leanok
 Integrate the Riccati equation and use $p + \mu z > 0$.
 \end{proof}
 

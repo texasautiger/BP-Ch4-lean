@@ -80,7 +80,10 @@ printed page.
     `T = ℝ` for `p = -1`, `q = 0`, `x = 1`). The Riccati equation is stated for `p ≠ 0`, the
     inequality for `p > 0` (`BPCh4.riccati_of_no_genZero`,
     `BPCh4.p_add_mu_mul_pos_of_no_genZero`). The same applies to `ρ₂ = p u u^σ > 0` in
-    Theorem 4.59 (`BPCh4.polya_factorization_pos`).
+    Theorem 4.59 (`BPCh4.polya_factorization_pos`), and to the remark after Definition 4.35
+    that the principal solution satisfies `p x x^σ > 0` (on `T = ℝ` with `p = -1`, `q = 0` the
+    principal solution at `a` is `x(t) = a - t` and `p x x^σ = -(t - a)² < 0`); `p > 0` was
+    added to `BPCh4.principal_solution_pos` while proving it.
 
 12. **(4.23) rebuilt** from the proof of Theorem 4.46 and Corollaries 4.47, 4.50:
     `∫_{a₀}^{b₀} q Δt ≥ p(a₀)/μ(a₀) + p(b₀)/μ(b₀)` (`BPCh4.oscillatory_of_integral_ge`).
