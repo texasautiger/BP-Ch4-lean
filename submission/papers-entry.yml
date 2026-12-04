@@ -1,6 +1,6 @@
 # Draft entry for timescales-lean/TimeScales `papers.yml`.
 # Ready to submit. The pinned commit is the last one that changed code or blueprint.
-  - id: AFTS-2026-004            # TODO: confirm the next free id with the maintainers
+  - id: AFTS-2026-003            # next free id: 001 is registered, 002 is the open Chapter 3 submission
     title: "Dynamic Equations on Time Scales, Chapter 4: Self-Adjoint Equations"
     authors:
       - "Martin Bohner"
