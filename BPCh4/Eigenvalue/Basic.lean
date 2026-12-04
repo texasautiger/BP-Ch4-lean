@@ -137,19 +137,13 @@ theorem sol_spec (lam : ℝ) :
 noncomputable def charFun (lam : ℝ) : ℝ :=
   P.Rb (P.sol lam)
 
-/-- The left end point of the open interval in which generalized zeros are counted: `ρ(a)`, or
-`a` if `β = αμ(ρ(a))`. In the latter case `R_a(x) = αx(a)`, so `x(a, λ) = 0` for all `λ`, and
-this zero is a boundary condition, not an oscillation. -/
-noncomputable def left : ℝ :=
-  open scoped Classical in if P.β = P.α * T.μ (T.ρ P.a) then P.a else T.ρ P.a
-
-/-- The set of generalized zeros of `x` in the open interval `(ρ(a), b)` (in `(a, b)` if
-`β = αμ(ρ(a))`). -/
+/-- The set of generalized zeros of `x` in the open interval `(a, b)`: zeros `t` with
+`a < t < b`, and sign changes between `ρ(t)` and `t` with `a < t ≤ b`. -/
 def genZeros (x : ℝ → ℝ) : Set ℝ :=
-  {t | t ∈ T ∧ ((P.left < t ∧ t < P.b ∧ x t = 0) ∨
-    (P.a ≤ t ∧ t ≤ P.b ∧ T.IsLeftScattered t ∧ x (T.ρ t) * x t < 0))}
+  {t | t ∈ T ∧ ((P.a < t ∧ t < P.b ∧ x t = 0) ∨
+    (P.a < t ∧ t ≤ P.b ∧ T.IsLeftScattered t ∧ x (T.ρ t) * x t < 0))}
 
-/-- `n(λ)`: the number of generalized zeros of `x(·, λ)` in `(ρ(a), b)`. -/
+/-- `n(λ)`: the number of generalized zeros of `x(·, λ)` in `(a, b)`. -/
 noncomputable def zeroCount (lam : ℝ) : ℕ∞ :=
   (P.genZeros (P.sol lam)).encard
 
@@ -609,7 +603,7 @@ theorem integral_sq_pos {lam : ℝ} {x : ℝ → ℝ} (hx : IsSolution T 1 (fun 
     (Filter.Eventually.of_forall fun τ ↦ sq_nonneg _) (hg.integrableOn_Ico P.rho_a_mem
       P.b_mem_T)).mp h.symm
   have h0 : ∀ s ∈ T, T.ρ P.a ≤ s → s < P.b → x (T.σ s) = 0 := fun s hs h1 h2 ↦
-    pow_eq_zero_iff (n := 2) two_ne_zero |>.mp (eq_zero_of_ae_eq_zero hg P.b_mem_T hae hs h1 h2)
+    (pow_eq_zero_iff (n := 2) two_ne_zero).mp (eq_zero_of_ae_eq_zero hg P.b_mem_T hae hs h1 h2)
   have hz := eq_zero_of_sigma_eq_zero hx.1.continuousOn P.rho_a_mem h0
   -- a point `c ∈ [ρ(a), b)` with `x = 0` on `[c, b]`
   obtain ⟨c, hcT, hrc, hcb, hzc⟩ : ∃ c ∈ T, T.ρ P.a ≤ c ∧ c < P.b ∧
@@ -674,6 +668,80 @@ theorem zeroCount_limsup (lam : ℝ) :
       ((∃ᶠ ν in 𝓝 lam, P.zeroCount ν = P.zeroCount lam + 1) → P.sol lam P.b = 0) := by
   sorry
 
+/-! ### Lemma 4.99 -/
+
+section Sol
+
+variable {lam : ℝ} {x : ℝ → ℝ}
+
+theorem deltaDeriv_quasiDeriv_eq (hx : IsSolution T 1 (fun t ↦ P.q t + lam) 0 x) {t : ℝ}
+    (ht : t ∈ kappa2 T) : T.deltaDeriv (T.deltaDeriv x) t = -((P.q t + lam) * x (T.σ t)) := by
+  have h := hx.2 t ht
+  have e : quasiDeriv T 1 x = T.deltaDeriv x := by funext s; simp [quasiDeriv]
+  simp only [L, Pi.zero_apply, e] at h
+  linear_combination h
+
+theorem hasDeltaDerivAt_deltaDeriv (hx : IsSolution T 1 (fun t ↦ P.q t + lam) 0 x) {t : ℝ}
+    (ht : t ∈ kappa2 T) :
+    T.HasDeltaDerivAt (T.deltaDeriv x) (-((P.q t + lam) * x (T.σ t))) t := by
+  have e : quasiDeriv T 1 x = T.deltaDeriv x := by funext s; simp [quasiDeriv]
+  have h := (hx.1.3 t ht).hasDeltaDerivAt
+  rw [e] at h
+  rwa [← P.deltaDeriv_quasiDeriv_eq hx ht]
+
+theorem sol_sigma (hx : IsInD T 1 x) {t : ℝ} (ht : t ∈ T.kappa) :
+    x (T.σ t) = x t + T.μ t * T.deltaDeriv x t := by
+  simpa using (hx.1 t ht).hasDeltaDerivAt.apply_sigma (T.kappa_subset ht)
+
+theorem deltaDeriv_sigma (hx : IsSolution T 1 (fun t ↦ P.q t + lam) 0 x) {t : ℝ}
+    (ht : t ∈ kappa2 T) : T.deltaDeriv x (T.σ t) =
+      T.deltaDeriv x t - T.μ t * ((P.q t + lam) * x (T.σ t)) := by
+  have h := (P.hasDeltaDerivAt_deltaDeriv hx ht).apply_sigma (T.kappa_subset ht.1)
+  rw [h, smul_eq_mul]
+  ring
+
+theorem continuousWithinAt_deltaDeriv (hx : IsInD T 1 x) {t : ℝ} (ht : t ∈ T.kappa) :
+    ContinuousWithinAt (T.deltaDeriv x) (T : Set ℝ) t := by
+  have h := continuousWithinAt_quasiDeriv hx ht
+  have e : quasiDeriv T 1 x = T.deltaDeriv x := by funext s; simp [quasiDeriv]
+  rwa [e] at h
+
+/-- `x(t)² + (x^Δ(t))² > 0` for a nontrivial solution. -/
+theorem sq_add_sq_pos (hx : IsSolution T 1 (fun t ↦ P.q t + lam) 0 x) (hne : ∃ t ∈ T, x t ≠ 0)
+    {t : ℝ} (ht : t ∈ T.kappa) : 0 < x t ^ 2 + T.deltaDeriv x t ^ 2 := by
+  have h := sq_add_quasiDeriv_sq_pos (P.selfAdjointHyp lam) hx hne ht
+  simpa [quasiDeriv] using h
+
+/-- `x^Δ(t)² + x(σ(t))² > 0` for a nontrivial solution. -/
+theorem sq_add_sq_sigma_pos (hx : IsSolution T 1 (fun t ↦ P.q t + lam) 0 x)
+    (hne : ∃ t ∈ T, x t ≠ 0) {t : ℝ} (ht : t ∈ T.kappa) :
+    0 < T.deltaDeriv x t ^ 2 + x (T.σ t) ^ 2 := by
+  have h := P.sq_add_sq_pos hx hne ht
+  rw [sol_sigma hx.1 ht]
+  by_contra hle
+  push Not at hle
+  have h1 : T.deltaDeriv x t = 0 := by
+    nlinarith [sq_nonneg (T.deltaDeriv x t), sq_nonneg (x t + T.μ t * T.deltaDeriv x t)]
+  have h2 : x t + T.μ t * T.deltaDeriv x t = 0 := by
+    nlinarith [sq_nonneg (T.deltaDeriv x t), sq_nonneg (x t + T.μ t * T.deltaDeriv x t)]
+  rw [h1, mul_zero, add_zero] at h2
+  rw [h1, h2] at h
+  norm_num at h
+
+/-- `q + λ ≤ -1` on `[ρ(a), b]` for `λ ≤ λ*`. -/
+theorem q_add_le (hlam : lam ≤ P.lambdaStar) {t : ℝ} (ht : t ∈ T) (hrt : T.ρ P.a ≤ t)
+    (htb : t ≤ P.b) : P.q t + lam ≤ -1 := by
+  obtain ⟨M, -, hM⟩ := P.rdContinuous_q.exists_norm_le_on_Icc (T.ρ P.a) P.b
+  have hbdd : BddAbove (P.q '' {t | t ∈ T ∧ T.ρ P.a ≤ t ∧ t ≤ P.b}) := by
+    refine ⟨M, ?_⟩
+    rintro _ ⟨s, hs, rfl⟩
+    exact (le_abs_self _).trans (Real.norm_eq_abs _ ▸ hM s ⟨hs.1, hs.2.1, hs.2.2⟩)
+  have h := le_csSup hbdd ⟨t, ⟨ht, hrt, htb⟩, rfl⟩
+  simp only [lambdaStar] at hlam
+  linarith
+
+end Sol
+
 /-- **Lemma 4.99 (i).** Let `λ ≤ λ*` and let `x` be a nontrivial solution of
 `L(x) + λx^σ = 0`. If `x` has a generalized zero in `{t₁} ∪ (t₁, σ(t₁))`, i.e.
 `x(t₁) x(σ(t₁)) ≤ 0`, then `x^Δ` has none there: `x^Δ(t₁) x^Δ(σ(t₁)) > 0`. -/
@@ -682,7 +750,21 @@ theorem lemma_4_99_i {lam : ℝ} (hlam : lam ≤ P.lambdaStar) {x : ℝ → ℝ}
     (ht₁ : t₁ ∈ T) (hat : T.ρ P.a ≤ t₁) (htb : t₁ ≤ P.b) (hσ : T.σ t₁ ∈ T.kappa)
     (hz : x t₁ * x (T.σ t₁) ≤ 0) :
     0 < T.deltaDeriv x t₁ * T.deltaDeriv x (T.σ t₁) := by
-  sorry
+  have htk : t₁ ∈ T.kappa := P.mem_kappa_of_le_b ht₁ htb
+  have ht2 : t₁ ∈ kappa2 T := ⟨htk, hσ⟩
+  have hm := P.q_add_le hlam ht₁ hat htb
+  have hpos := P.sq_add_sq_sigma_pos hx hne htk
+  rw [P.deltaDeriv_sigma hx ht2]
+  have hs := sol_sigma hx.1 htk
+  set X := x t₁
+  set Y := x (T.σ t₁)
+  set D := T.deltaDeriv x t₁
+  set m := P.q t₁ + lam
+  have e : D * (D - T.μ t₁ * (m * Y)) = D ^ 2 - m * Y ^ 2 + m * X * Y := by
+    have : T.μ t₁ * D = Y - X := by rw [hs]; ring
+    linear_combination (-(m * Y)) * this
+  rw [e]
+  nlinarith [sq_nonneg D, sq_nonneg Y]
 
 /-- **Lemma 4.99 (ii).** Under the hypotheses of (i), `x x^Δ` has a generalized zero in
 `{t₁} ∪ (t₁, σ(t₁))`. -/
@@ -691,28 +773,526 @@ theorem lemma_4_99_ii {lam : ℝ} (hlam : lam ≤ P.lambdaStar) {x : ℝ → ℝ
     (ht₁ : t₁ ∈ T) (hat : T.ρ P.a ≤ t₁) (htb : t₁ ≤ P.b) (hσ : T.σ t₁ ∈ T.kappa)
     (hz : x t₁ * x (T.σ t₁) ≤ 0) :
     x t₁ * T.deltaDeriv x t₁ * (x (T.σ t₁) * T.deltaDeriv x (T.σ t₁)) ≤ 0 := by
-  sorry
+  have h := P.lemma_4_99_i hlam hx hne ht₁ hat htb hσ hz
+  have e : x t₁ * T.deltaDeriv x t₁ * (x (T.σ t₁) * T.deltaDeriv x (T.σ t₁)) =
+      (x t₁ * x (T.σ t₁)) * (T.deltaDeriv x t₁ * T.deltaDeriv x (T.σ t₁)) := by ring
+  rw [e]
+  exact mul_nonpos_of_nonpos_of_nonneg hz h.le
 
 /-- **Lemma 4.99 (iii).** For `λ ≤ λ*` and a nontrivial solution `x`, `x x^Δ` is strictly
 increasing on `[ρ(a), b]`. -/
 theorem lemma_4_99_iii {lam : ℝ} (hlam : lam ≤ P.lambdaStar) {x : ℝ → ℝ}
     (hx : IsSolution T 1 (fun t ↦ P.q t + lam) 0 x) (hne : ∃ t ∈ T, x t ≠ 0) :
     StrictMonoOn (fun t ↦ x t * T.deltaDeriv x t) {t | t ∈ T ∧ T.ρ P.a ≤ t ∧ t ≤ P.b} := by
-  sorry
+  rintro s ⟨hs, hrs, hsb⟩ t ⟨ht, hrt, htb⟩ hst
+  show x s * _ < x t * _
+  refine lt_of_hasDeltaDerivAt_pos (f := fun t ↦ x t * T.deltaDeriv x t)
+    (f' := fun u ↦ T.deltaDeriv x u * T.deltaDeriv x u +
+      x (T.σ u) * -((P.q u + lam) * x (T.σ u))) hs ht hst (fun u hu hsu hut ↦ ?_)
+    (((hx.1.continuousOn t ht).mul
+      (continuousWithinAt_deltaDeriv hx.1 (P.mem_kappa_of_le_b ht htb))))
+  have hub : u < P.b := hut.trans_le htb
+  have hu2 := P.mem_kappa2_of_lt_b hu hub
+  refine ⟨((hx.1.1 u hu2.1).hasDeltaDerivAt.mul (P.hasDeltaDerivAt_deltaDeriv hx hu2) hu), ?_⟩
+  have hm := P.q_add_le hlam hu (hrs.trans hsu) hub.le
+  have hpos := P.sq_add_sq_sigma_pos hx hne hu2.1
+  nlinarith [sq_nonneg (T.deltaDeriv x u), sq_nonneg (x (T.σ u))]
 
 /-- **Lemma 4.99 (iv).** If `(x x^Δ)(t₂) ≥ 0`, then `x` has no generalized zeros in `(t₂, b]`. -/
 theorem lemma_4_99_iv {lam : ℝ} (hlam : lam ≤ P.lambdaStar) {x : ℝ → ℝ}
     (hx : IsSolution T 1 (fun t ↦ P.q t + lam) 0 x) (hne : ∃ t ∈ T, x t ≠ 0) {t₂ : ℝ}
     (ht₂ : t₂ ∈ T) (hat : T.ρ P.a ≤ t₂) (htb : t₂ ≤ P.b) (h : 0 ≤ x t₂ * T.deltaDeriv x t₂) :
     ∀ t ∈ T, t₂ < t → t ≤ P.b → ¬HasGenZeroAt T 1 x t := by
-  sorry
+  have hmono := P.lemma_4_99_iii hlam hx hne
+  have hge : ∀ s ∈ T, t₂ ≤ s → s ≤ P.b → 0 ≤ x s * T.deltaDeriv x s := by
+    intro s hs h1 h2
+    rcases h1.lt_or_eq with h1 | h1
+    · exact h.trans (hmono ⟨ht₂, hat, htb⟩ ⟨hs, hat.trans h1.le, h2⟩ h1).le
+    · rw [← h1]; exact h
+  intro t ht htt htb'
+  have hpos : 0 < x t * T.deltaDeriv x t :=
+    h.trans_lt (hmono ⟨ht₂, hat, htb⟩ ⟨ht, hat.trans htt.le, htb'⟩ htt)
+  rintro (h0 | ⟨hls, hneg⟩)
+  · rw [h0, zero_mul] at hpos
+    exact lt_irrefl _ hpos
+  · have hρ : t₂ ≤ T.ρ t := T.le_rho_of_lt ht₂ htt
+    have hρT := T.rho_mem ht
+    have hρb : T.ρ t ≤ P.b := (T.rho_le t).trans htb'
+    have hρk := P.mem_kappa_of_le_b hρT hρb
+    have hs := sol_sigma hx.1 hρk
+    rw [T.sigma_rho_of_isLeftScattered hls] at hs
+    have h1 := hge _ hρT hρ hρb
+    have : 0 ≤ x (T.ρ t) * x t := by
+      rw [hs]
+      nlinarith [sq_nonneg (x (T.ρ t)), T.mu_nonneg (T.ρ t)]
+    simp only [Pi.one_apply, one_mul] at hneg
+    linarith
 
 /-- **Lemma 4.99 (v).** `[ρ(a), b]` contains at most one generalized zero of `x`. -/
 theorem lemma_4_99_v {lam : ℝ} (hlam : lam ≤ P.lambdaStar) {x : ℝ → ℝ}
     (hx : IsSolution T 1 (fun t ↦ P.q t + lam) 0 x) (hne : ∃ t ∈ T, x t ≠ 0) {t₁ t₂ : ℝ}
     (h₁ : IsGenZeroIn T 1 x (T.ρ P.a) P.b t₁) (h₂ : IsGenZeroIn T 1 x (T.ρ P.a) P.b t₂) :
     t₁ = t₂ := by
-  sorry
+  have key : ∀ s t, IsGenZeroIn T 1 x (T.ρ P.a) P.b s → IsGenZeroIn T 1 x (T.ρ P.a) P.b t →
+      s < t → False := by
+    intro s t hs ht hst
+    obtain ⟨hsT, hrs, hsb, hs0⟩ := hs
+    obtain ⟨htT, -, htb, ht0⟩ := ht
+    have hge : 0 ≤ x s * T.deltaDeriv x s := by
+      rcases hs0 with h0 | ⟨hrs', hls, hneg⟩
+      · rw [h0, zero_mul]
+      · simp only [Pi.one_apply, one_mul] at hneg
+        have hρT := T.rho_mem hsT
+        have hrρ : T.ρ P.a ≤ T.ρ s := T.le_rho_of_lt P.rho_a_mem hrs'
+        have hσ := T.sigma_rho_of_isLeftScattered hls
+        have hρb : T.ρ s ≤ P.b := (T.rho_le s).trans hsb
+        have hii := P.lemma_4_99_ii hlam hx hne hρT hrρ hρb
+          (by rw [hσ]; exact P.mem_kappa_of_le_b hsT hsb) (by rw [hσ]; exact hneg.le)
+        rw [hσ] at hii
+        have hlt := P.lemma_4_99_iii hlam hx hne ⟨hρT, hrρ, hρb⟩ ⟨hsT, hrs, hsb⟩ hls.rho_lt
+        simp only at hlt
+        by_contra hneg'
+        push Not at hneg'
+        nlinarith
+    refine P.lemma_4_99_iv hlam hx hne hsT hrs hsb hge t htT hst htb ?_
+    rcases ht0 with h0 | ⟨-, hls, hneg⟩
+    · exact Or.inl h0
+    · exact Or.inr ⟨hls, hneg⟩
+  rcases lt_trichotomy t₁ t₂ with h | h | h
+  · exact (key _ _ h₁ h₂ h).elim
+  · exact h
+  · exact (key _ _ h₂ h₁ h).elim
+
+/-! ### Theorem 4.100 -/
+
+/-- At a point with `σ(t) = t`, a function with `f(t) > 0`, or with `f(t) ≥ 0` and `f^Δ(t) > 0`,
+is positive just to the right of `t`. -/
+theorem pos_right_of_hasDeltaDerivAt {f : ℝ → ℝ} {f' t : ℝ} (ht : t ∈ T) (hσ : T.σ t = t)
+    (hf : T.HasDeltaDerivAt f f' t) (h0 : 0 ≤ f t) (h : 0 < f t ∨ 0 < f') :
+    ∃ δ > 0, ∀ s ∈ T, t < s → s < t + δ → 0 < f s := by
+  rcases h with h | h
+  · have hev : ∀ᶠ y in 𝓝[(T : Set ℝ)] t, 0 < f y :=
+      (hf.continuousWithinAt ht).eventually (lt_mem_nhds h)
+    obtain ⟨ε, hε, hball⟩ := Metric.mem_nhdsWithin_iff.mp hev
+    refine ⟨ε, hε, fun s hs hts hsε ↦ hball ⟨?_, hs⟩⟩
+    rw [Metric.mem_ball, Real.dist_eq, abs_lt]
+    constructor <;> linarith
+  · rw [T.hasDeltaDerivAt_iff_hasDerivWithinAt hσ, hasDerivWithinAt_iff_tendsto_slope] at hf
+    have hev : ∀ᶠ y in 𝓝[(T : Set ℝ) \ {t}] t, 0 < slope f t y :=
+      hf.eventually (lt_mem_nhds h)
+    obtain ⟨ε, hε, hball⟩ := Metric.mem_nhdsWithin_iff.mp hev
+    refine ⟨ε, hε, fun s hs hts hsε ↦ ?_⟩
+    have h1 : 0 < slope f t s := hball ⟨by
+      rw [Metric.mem_ball, Real.dist_eq, abs_lt]
+      constructor <;> linarith, hs, hts.ne'⟩
+    rw [slope_def_field] at h1
+    have h2 : 0 < f s - f t := (div_pos_iff_of_pos_right (sub_pos.mpr hts)).mp h1
+    linarith
+
+/-- A function continuous at a left-dense `t` and nonnegative on `[c, t)` is nonnegative at
+`t`. -/
+theorem nonneg_of_left {f : ℝ → ℝ} {c t : ℝ} (ht : t ∈ T) (hld : T.IsLeftDense t) (hct : c < t)
+    (hf : ContinuousWithinAt f (T : Set ℝ) t) (h : ∀ s ∈ T, c ≤ s → s < t → 0 ≤ f s) :
+    0 ≤ f t := by
+  by_contra hneg
+  push Not at hneg
+  have hev : ∀ᶠ y in 𝓝[(T : Set ℝ)] t, f y < 0 := hf.eventually (gt_mem_nhds hneg)
+  obtain ⟨ε, hε, hball⟩ := Metric.mem_nhdsWithin_iff.mp hev
+  obtain ⟨s, hsT, hs1, hs2⟩ := (T.isLeftDense_iff ht).mp hld (min ε (t - c))
+    (lt_min hε (by linarith))
+  have h1 : f s < 0 := hball ⟨by
+    rw [Metric.mem_ball, Real.dist_eq, abs_lt]
+    constructor <;> linarith [min_le_left ε (t - c)], hsT⟩
+  have h2 := h s hsT (by linarith [min_le_right ε (t - c)]) hs2
+  linarith
+
+theorem q_le {t : ℝ} (ht : t ∈ T) (hrt : T.ρ P.a ≤ t) (htb : t ≤ P.b) :
+    P.q t ≤ -1 - P.lambdaStar := by
+  have h := P.q_add_le (lam := P.lambdaStar) le_rfl ht hrt htb
+  linarith
+
+section Growth
+
+variable {ν : ℝ} {x : ℝ → ℝ} (hν : ν ≤ P.lambdaStar)
+  (hx : IsSolution T 1 (fun t ↦ P.q t + ν) 0 x) (hne : ∃ t ∈ T, x t ≠ 0)
+  {t₂ : ℝ} (ht₂ : t₂ ∈ T) (hrt₂ : T.ρ P.a ≤ t₂)
+  (h0 : 0 ≤ x t₂) (h1 : 0 ≤ T.deltaDeriv x t₂)
+include hν hx hne ht₂ hrt₂ h0 h1
+
+/-- If `x(t₂) ≥ 0` and `x^Δ(t₂) ≥ 0`, then `x ≥ 0` and `x^Δ ≥ 0` on `[t₂, b]`. -/
+theorem nonneg_of_start : ∀ t ∈ T, t₂ ≤ t → t ≤ P.b → 0 ≤ x t ∧ 0 ≤ T.deltaDeriv x t := by
+  refine T.induction_Icc ht₂ ⟨h0, h1⟩ ?_ ?_ ?_
+  · intro t ht h2t htb _ ⟨hxt, hdt⟩
+    have ht2 := P.mem_kappa2_of_lt_b ht htb
+    have hm := P.q_add_le hν ht (hrt₂.trans h2t) htb.le
+    have hσ : 0 ≤ x (T.σ t) := by
+      rw [sol_sigma hx.1 ht2.1]
+      exact add_nonneg hxt (mul_nonneg (T.mu_nonneg t) hdt)
+    refine ⟨hσ, ?_⟩
+    rw [P.deltaDeriv_sigma hx ht2]
+    have : 0 ≤ T.μ t * (-(P.q t + ν) * x (T.σ t)) :=
+      mul_nonneg (T.mu_nonneg t) (mul_nonneg (by linarith) hσ)
+    nlinarith
+  · intro t ht h2t htb hrd ⟨hxt, hdt⟩
+    have ht2 := P.mem_kappa2_of_lt_b ht htb
+    have hσ := hrd.sigma_eq
+    have hpos := P.sq_add_sq_pos hx hne ht2.1
+    have hm := P.q_add_le hν ht (hrt₂.trans h2t) htb.le
+    obtain ⟨δ₁, hδ₁, hS₁⟩ := pos_right_of_hasDeltaDerivAt ht hσ
+      (hx.1.1 t ht2.1).hasDeltaDerivAt hxt (by
+        by_contra hc
+        push Not at hc
+        have : x t = 0 := le_antisymm hc.1 hxt
+        have : T.deltaDeriv x t = 0 := le_antisymm hc.2 hdt
+        nlinarith)
+    obtain ⟨δ₂, hδ₂, hS₂⟩ := pos_right_of_hasDeltaDerivAt ht hσ
+      (P.hasDeltaDerivAt_deltaDeriv hx ht2) hdt (by
+        by_contra hc
+        push Not at hc
+        have hd0 : T.deltaDeriv x t = 0 := le_antisymm hc.1 hdt
+        rw [hσ] at hc
+        have hx0 : 0 < x t := by
+          rcases hxt.lt_or_eq with h | h
+          · exact h
+          · rw [← h, hd0] at hpos; norm_num at hpos
+        nlinarith)
+    refine ⟨min δ₁ δ₂, lt_min hδ₁ hδ₂, fun s hs hts hsδ _ ↦
+      ⟨(hS₁ s hs hts (hsδ.trans_le (by linarith [min_le_left δ₁ δ₂]))).le,
+        (hS₂ s hs hts (hsδ.trans_le (by linarith [min_le_right δ₁ δ₂]))).le⟩⟩
+  · intro t ht h2t htb hld hS
+    have htk := P.mem_kappa_of_le_b ht htb
+    exact ⟨nonneg_of_left ht hld h2t (hx.1.continuousOn t ht) fun s hs h1 h2 ↦ (hS s hs h1 h2).1,
+      nonneg_of_left ht hld h2t (continuousWithinAt_deltaDeriv hx.1 htk)
+        fun s hs h1 h2 ↦ (hS s hs h1 h2).2⟩
+
+/-- `x` and `x^Δ` are nondecreasing on `[t₂, b]`. -/
+theorem mono_of_start {u t : ℝ} (hu : u ∈ T) (ht : t ∈ T) (h2u : t₂ ≤ u) (hut : u ≤ t)
+    (htb : t ≤ P.b) : x u ≤ x t ∧ T.deltaDeriv x u ≤ T.deltaDeriv x t := by
+  have hnn := P.nonneg_of_start hν hx hne ht₂ hrt₂ h0 h1
+  have htk := P.mem_kappa_of_le_b ht htb
+  constructor
+  · have := le_of_hasDeltaDerivAt_nonpos (f := fun s ↦ -x s)
+      (f' := fun s ↦ -T.deltaDeriv x s) hu ht hut
+      (fun s hs hus hst ↦ ⟨((hx.1.1 s (P.mem_kappa_of_le_b hs (hst.le.trans htb))).hasDeltaDerivAt).neg,
+        by linarith [(hnn s hs (h2u.trans hus) (hst.le.trans htb)).2]⟩)
+      (hx.1.continuousOn t ht).neg
+    linarith
+  · have := le_of_hasDeltaDerivAt_nonpos (f := fun s ↦ -T.deltaDeriv x s)
+      (f' := fun s ↦ (P.q s + ν) * x (T.σ s)) hu ht hut
+      (fun s hs hus hst ↦ by
+        have hs2 := P.mem_kappa2_of_lt_b hs (hst.trans_le htb)
+        refine ⟨by simpa using (P.hasDeltaDerivAt_deltaDeriv hx hs2).neg, ?_⟩
+        have hm := P.q_add_le hν hs (hrt₂.trans (h2u.trans hus)) (hst.le.trans htb)
+        have hσ := (hnn _ (T.sigma_mem hs) ((h2u.trans hus).trans (T.le_sigma s))
+          ((T.sigma_le_of_lt ht hst).trans htb)).1
+        nlinarith)
+      (continuousWithinAt_deltaDeriv hx.1 htk).neg
+    linarith
+
+/-- Convexity: `x(t) ≥ x(t₂) + x^Δ(t₂)(t - t₂)` on `[t₂, b]`. -/
+theorem ge_tangent {t : ℝ} (ht : t ∈ T) (h2t : t₂ ≤ t) (htb : t ≤ P.b) :
+    x t₂ + T.deltaDeriv x t₂ * (t - t₂) ≤ x t := by
+  have := le_of_hasDeltaDerivAt_nonpos
+    (f := fun s ↦ x t₂ + T.deltaDeriv x t₂ * (s - t₂) - x s)
+    (f' := fun s ↦ T.deltaDeriv x t₂ * 1 - T.deltaDeriv x s) ht₂ ht h2t
+    (fun s hs h2s hst ↦ by
+      refine ⟨by
+        convert ((hasDeltaDerivAt_const T (x t₂) s).add (((hasDeltaDerivAt_id T s).sub
+          (hasDeltaDerivAt_const T t₂ s)).const_mul (T.deltaDeriv x t₂))).sub
+          ((hx.1.1 s (P.mem_kappa_of_le_b hs (hst.le.trans htb))).hasDeltaDerivAt) using 1
+        ring, ?_⟩
+      have := (P.mono_of_start hν hx hne ht₂ hrt₂ h0 h1 ht₂ hs le_rfl h2s
+        (hst.le.trans htb)).2
+      linarith)
+    (((continuousWithinAt_const.add (continuousWithinAt_const.mul
+      (continuousWithinAt_id.sub continuousWithinAt_const))).sub (hx.1.continuousOn t ht)))
+  simp only [sub_self, mul_zero, add_zero] at this
+  linarith
+
+/-- Growth of `x^Δ`: with `M = 1 + λ* - ν`,
+`x^Δ(s) ≥ M (x(t₂)(s - t₂) + x^Δ(t₂)(s - t₂)²/2)` on `[t₂, b]`. -/
+theorem deltaDeriv_ge_growth {s : ℝ} (hs : s ∈ T) (h2s : t₂ ≤ s) (hsb : s ≤ P.b) :
+    (1 + P.lambdaStar - ν) * (x t₂ * (s - t₂) + T.deltaDeriv x t₂ * (1 / 2 * ((s - t₂) * (s - t₂))))
+      ≤ T.deltaDeriv x s := by
+  set M := 1 + P.lambdaStar - ν with hM
+  have hM0 : 0 ≤ M := by rw [hM]; linarith
+  have hnn := P.nonneg_of_start hν hx hne ht₂ hrt₂ h0 h1
+  have := le_of_hasDeltaDerivAt_nonpos
+    (f := fun u ↦ M * (x t₂ * (u - t₂) + T.deltaDeriv x t₂ * (1 / 2 * ((u - t₂) * (u - t₂)))) -
+      T.deltaDeriv x u)
+    (f' := fun u ↦ M * (x t₂ * (1 - 0) + T.deltaDeriv x t₂ *
+      (1 / 2 * ((1 - 0) * (u - t₂) + (T.σ u - t₂) * (1 - 0)))) - -((P.q u + ν) * x (T.σ u)))
+    ht₂ hs h2s
+    (fun u hu h2u hus ↦ by
+      have hu2 := P.mem_kappa2_of_lt_b hu (hus.trans_le hsb)
+      have hd1 := (hasDeltaDerivAt_id T u).sub (hasDeltaDerivAt_const T t₂ u)
+      refine ⟨by
+        convert (((hd1.const_mul (x t₂)).add (((hd1.mul hd1 hu).const_mul (1 / 2)).const_mul
+          (T.deltaDeriv x t₂))).const_mul M).sub (P.hasDeltaDerivAt_deltaDeriv hx hu2) using 1,
+        ?_⟩
+      have hσT := T.sigma_mem hu
+      have hσs : T.σ u ≤ s := T.sigma_le_of_lt hs hus
+      have hσ0 := (hnn _ hσT (h2u.trans (T.le_sigma u)) (hσs.trans hsb)).1
+      have htan := P.ge_tangent hν hx hne ht₂ hrt₂ h0 h1 hσT (h2u.trans (T.le_sigma u))
+        (hσs.trans hsb)
+      have hq := P.q_le hu (hrt₂.trans h2u) (hus.le.trans hsb)
+      have hle : u - t₂ ≤ T.σ u - t₂ := by linarith [T.le_sigma u]
+      have e1 : (P.q u + ν) * x (T.σ u) ≤ -M * x (T.σ u) := by
+        rw [hM]; nlinarith
+      have e2 : T.deltaDeriv x t₂ * (1 / 2 * ((1 - 0) * (u - t₂) + (T.σ u - t₂) * (1 - 0))) ≤
+          T.deltaDeriv x t₂ * (T.σ u - t₂) := by
+        apply mul_le_mul_of_nonneg_left _ h1; linarith
+      have e3 : M * (x t₂ * (1 - 0) + T.deltaDeriv x t₂ *
+          (1 / 2 * ((1 - 0) * (u - t₂) + (T.σ u - t₂) * (1 - 0)))) ≤ M * x (T.σ u) := by
+        apply mul_le_mul_of_nonneg_left _ hM0; linarith
+      linarith)
+    ((continuousWithinAt_const.mul ((continuousWithinAt_const.mul
+      (continuousWithinAt_id.sub continuousWithinAt_const)).add (continuousWithinAt_const.mul
+      (continuousWithinAt_const.mul ((continuousWithinAt_id.sub continuousWithinAt_const).mul
+      (continuousWithinAt_id.sub continuousWithinAt_const)))))).sub
+      (continuousWithinAt_deltaDeriv hx.1 (P.mem_kappa_of_le_b hs hsb)))
+  simp only [sub_self, mul_zero, add_zero] at this
+  linarith
+
+/-- `x^Δ(b) ≥ x^Δ(s) + M x(s)(b - s)` and `x(b) ≤ x(s) + (b - s) x^Δ(b)` for `s ∈ [t₂, b]`. -/
+theorem ratio_bounds {s : ℝ} (hs : s ∈ T) (h2s : t₂ ≤ s) (hsb : s ≤ P.b) :
+    T.deltaDeriv x s + (1 + P.lambdaStar - ν) * x s * (P.b - s) ≤ T.deltaDeriv x P.b ∧
+      x P.b ≤ x s + (P.b - s) * T.deltaDeriv x P.b := by
+  set M := 1 + P.lambdaStar - ν with hM
+  have hnn := P.nonneg_of_start hν hx hne ht₂ hrt₂ h0 h1
+  have hbk := P.b_mem
+  constructor
+  · have := le_of_hasDeltaDerivAt_nonpos
+      (f := fun u ↦ T.deltaDeriv x s + M * x s * (u - s) - T.deltaDeriv x u)
+      (f' := fun u ↦ 0 + M * x s * (1 - 0) - -((P.q u + ν) * x (T.σ u)))
+      hs P.b_mem_T hsb
+      (fun u hu hsu hub ↦ by
+        have hu2 := P.mem_kappa2_of_lt_b hu hub
+        refine ⟨((hasDeltaDerivAt_const T _ u).add (((hasDeltaDerivAt_id T u).sub
+          (hasDeltaDerivAt_const T s u)).const_mul _)).sub
+          (P.hasDeltaDerivAt_deltaDeriv hx hu2), ?_⟩
+        have hσT := T.sigma_mem hu
+        have hσ := (P.mono_of_start hν hx hne ht₂ hrt₂ h0 h1 hs hσT h2s
+          (hsu.trans (T.le_sigma u)) (T.sigma_le_of_lt P.b_mem_T hub)).1
+        have hq := P.q_le hu (hrt₂.trans (h2s.trans hsu)) hub.le
+        have hxs := (hnn s hs h2s hsb).1
+        have : (P.q u + ν) * x (T.σ u) ≤ -M * x (T.σ u) := by
+          have := (hnn _ hσT (h2s.trans (hsu.trans (T.le_sigma u)))
+            (T.sigma_le_of_lt P.b_mem_T hub)).1
+          rw [hM]; nlinarith
+        have : M * x s ≤ M * x (T.σ u) := mul_le_mul_of_nonneg_left hσ (by rw [hM]; linarith)
+        linarith)
+      ((continuousWithinAt_const.add (continuousWithinAt_const.mul
+        (continuousWithinAt_id.sub continuousWithinAt_const))).sub
+        (continuousWithinAt_deltaDeriv hx.1 hbk))
+    simp only [sub_self, mul_zero, add_zero] at this
+    linarith
+  · have := le_of_hasDeltaDerivAt_nonpos
+      (f := fun u ↦ x u - T.deltaDeriv x P.b * (u - s))
+      (f' := fun u ↦ T.deltaDeriv x u - T.deltaDeriv x P.b * (1 - 0))
+      hs P.b_mem_T hsb
+      (fun u hu hsu hub ↦ ⟨((hx.1.1 u (P.mem_kappa_of_le_b hu hub.le)).hasDeltaDerivAt).sub
+        (((hasDeltaDerivAt_id T u).sub (hasDeltaDerivAt_const T s u)).const_mul _), by
+          have := (P.mono_of_start hν hx hne ht₂ hrt₂ h0 h1 hu P.b_mem_T (h2s.trans hsu) hub.le
+            le_rfl).2
+          linarith⟩)
+      ((hx.1.continuousOn _ P.b_mem_T).sub (continuousWithinAt_const.mul
+        (continuousWithinAt_id.sub continuousWithinAt_const)))
+    simp only [sub_self, mul_zero, sub_zero] at this
+    linarith
+
+end Growth
+
+/-- `σ(ρ(a)) = a` (by (4.54)). -/
+theorem sigma_rho_a : T.σ (T.ρ P.a) = P.a := by
+  rcases P.rho_a_le_a.lt_or_eq with h | h
+  · exact T.sigma_rho_of_isLeftScattered ⟨P.a_mem, h⟩
+  · rw [h]
+    rcases T.sigma_eq_self_or_isRightScattered P.a_mem with hσ | hrs
+    · exact hσ
+    · exact absurd h (P.scattered_a hrs).rho_lt.ne
+
+theorem rho_a_lt_kappa2 : T.ρ P.a ∈ kappa2 T := P.mem_kappa2_of_lt_b P.rho_a_mem P.rho_a_lt_b
+
+theorem sol_a (ν : ℝ) : P.sol ν P.a = P.β - P.α * T.μ (T.ρ P.a) := by
+  have h := sol_sigma (P.sol_isSolution ν).1 P.rho_a_mem_kappa
+  rw [P.sigma_rho_a, P.sol_rho_a, P.deltaDeriv_sol_rho_a] at h
+  rw [h]; ring
+
+theorem deltaDeriv_sol_a (ν : ℝ) : T.deltaDeriv (P.sol ν) P.a =
+    -P.α - T.μ (T.ρ P.a) * ((P.q (T.ρ P.a) + ν) * (P.β - P.α * T.μ (T.ρ P.a))) := by
+  have h := P.deltaDeriv_sigma (P.sol_isSolution ν) P.rho_a_lt_kappa2
+  rw [P.sigma_rho_a, P.deltaDeriv_sol_rho_a, P.sol_a] at h
+  exact h
+
+/-- A point of `T` strictly between `t` and `c ∈ T` if `σ(t) < c`. -/
+theorem exists_between_of_sigma_lt {t c : ℝ} (ht : t ∈ T) (hc : c ∈ T) (hσ : T.σ t < c) :
+    ∃ s ∈ T, t < s ∧ s < c := by
+  rcases T.sigma_eq_self_or_isRightScattered ht with h | hrs
+  · rw [h] at hσ
+    have hrd : T.IsRightDense t := ⟨ht, h, c, hc, hσ⟩
+    obtain ⟨s, hsT, h1, h2⟩ := (T.isRightDense_iff ht).mp hrd (c - t) (by linarith)
+    exact ⟨s, hsT, h1, by linarith⟩
+  · exact ⟨_, T.sigma_mem ht, hrs.lt_sigma, hσ⟩
+
+/-- The conclusion of `exists_start`: a point `t₂ < b` from which `x(·, ν) ≥ 0` and
+`x^Δ(·, ν) ≥ 0` for all sufficiently negative `ν`, with no generalized zeros in `(a, t₂]`. -/
+def IsStart (t₂ c₀ ν₀ : ℝ) : Prop :=
+  t₂ ∈ T ∧ 0 < c₀ ∧ ν₀ ≤ P.lambdaStar ∧ T.ρ P.a ≤ t₂ ∧ t₂ < P.b ∧
+    (∀ ν ≤ ν₀, 0 ≤ P.sol ν t₂ ∧ 0 ≤ T.deltaDeriv (P.sol ν) t₂ ∧
+      c₀ ≤ P.sol ν t₂ + T.deltaDeriv (P.sol ν) t₂ ∧
+      ∀ t ∈ T, P.a < t → t ≤ t₂ → ¬HasGenZeroAt T 1 (P.sol ν) t) ∧
+    ((∃ s₀ ∈ T, t₂ < s₀ ∧ s₀ < P.b) ∨
+      Tendsto (fun ν ↦ T.deltaDeriv (P.sol ν) t₂) atBot atTop ∨
+      (P.β = P.α * T.μ (T.ρ P.a) ∧ t₂ = P.a ∧ T.σ P.a = P.b))
+
+/-- The start point when `a` is right-dense, `β > 0` and `α > 0`. -/
+theorem exists_start_dense (hr : T.ρ P.a = P.a) (hσa : T.σ P.a = P.a) (hβ : 0 < P.β)
+    (hα : 0 < P.α) : ∃ t₂ c₀ ν₀, P.IsStart t₂ c₀ ν₀ := by
+  have hab := P.a_lt_b
+  have hrd : T.IsRightDense P.a := ⟨P.a_mem, hσa, P.b, P.b_mem_T, hab⟩
+  obtain ⟨τ, hτT, haτ, hτ⟩ := (T.isRightDense_iff P.a_mem).mp hrd (min (P.b - P.a)
+    (P.β / (2 * P.α))) (lt_min (by linarith) (by positivity))
+  have hτb : τ < P.b := by linarith [min_le_left (P.b - P.a) (P.β / (2 * P.α))]
+  have hτa : τ - P.a ≤ P.β / (2 * P.α) := by linarith [min_le_right (P.b - P.a) (P.β / (2 * P.α))]
+  have hατ : P.α * (τ - P.a) ≤ P.β / 2 := by
+    rw [le_div_iff₀ (by positivity : (0 : ℝ) < 2 * P.α)] at hτa
+    linarith
+  set ν₀ := min P.lambdaStar (1 + P.lambdaStar - 2 * P.α / (P.β * (τ - P.a))) with hν₀
+  have hrb := P.rho_a_lt_b
+  -- the main estimate on `[a, τ]`
+  have key : ∀ ν ≤ P.lambdaStar, ∀ t ∈ T, P.a ≤ t → t ≤ τ →
+      0 < P.sol ν t ∧ -P.α ≤ T.deltaDeriv (P.sol ν) t ∧
+        P.β - P.α * (t - P.a) ≤ P.sol ν t := by
+    intro ν hν
+    have hx := P.sol_isSolution ν
+    set x := P.sol ν
+    have hx0 : x P.a = P.β := by rw [← P.sol_rho_a ν, hr]
+    have hx1 : T.deltaDeriv x P.a = -P.α := by rw [← P.deltaDeriv_sol_rho_a ν, hr]
+    have hpos : ∀ t, P.a ≤ t → t ≤ τ → 0 < P.β - P.α * (t - P.a) := fun t h1 h2 ↦ by
+      have : P.α * (t - P.a) ≤ P.α * (τ - P.a) := mul_le_mul_of_nonneg_left (by linarith) hα.le
+      linarith
+    have hm : ∀ t ∈ T, P.a ≤ t → t ≤ τ → P.q t + ν ≤ -1 := fun t ht h1 h2 ↦
+      P.q_add_le hν ht (by rw [hr]; exact h1) (h2.trans hτb.le)
+    refine T.induction_Icc P.a_mem ⟨by rw [hx0]; exact hβ, by rw [hx1], by rw [hx0]; simp⟩
+      ?_ ?_ ?_
+    · intro t ht hat htτ _ ⟨hxt, hdt, hlt⟩
+      have ht2 := P.mem_kappa2_of_lt_b ht (htτ.trans hτb)
+      have hστ : T.σ t ≤ τ := T.sigma_le_of_lt hτT htτ
+      have hσ := sol_sigma hx.1 ht2.1
+      have hlin : P.β - P.α * (T.σ t - P.a) ≤ x (T.σ t) := by
+        rw [hσ, ← T.add_mu t]
+        nlinarith [T.mu_nonneg t]
+      have hxσ : 0 < x (T.σ t) := (hpos _ (hat.trans (T.le_sigma t)) hστ).trans_le hlin
+      refine ⟨hxσ, ?_, hlin⟩
+      rw [P.deltaDeriv_sigma hx ht2]
+      have := hm t ht hat htτ.le
+      have : 0 ≤ T.μ t * (-(P.q t + ν) * x (T.σ t)) :=
+        mul_nonneg (T.mu_nonneg t) (mul_nonneg (by linarith) hxσ.le)
+      nlinarith
+    · intro t ht hat htτ hrdt ⟨hxt, hdt, hlt⟩
+      have ht2 := P.mem_kappa2_of_lt_b ht (htτ.trans hτb)
+      have hσt := hrdt.sigma_eq
+      obtain ⟨δ₁, hδ₁, hS₁⟩ := pos_right_of_hasDeltaDerivAt ht hσt
+        (hx.1.1 t ht2.1).hasDeltaDerivAt hxt.le (Or.inl hxt)
+      obtain ⟨δ₂, hδ₂, hS₂⟩ := pos_right_of_hasDeltaDerivAt (f := fun s ↦ T.deltaDeriv x s + P.α)
+        ht hσt ((P.hasDeltaDerivAt_deltaDeriv hx ht2).add (hasDeltaDerivAt_const T _ t))
+        (by linarith) (by
+          rcases (show (0 : ℝ) ≤ T.deltaDeriv x t + P.α by linarith).lt_or_eq with h | h
+          · exact Or.inl h
+          · right
+            rw [hσt]
+            have := hm t ht hat htτ.le
+            nlinarith)
+      refine ⟨min δ₁ δ₂, lt_min hδ₁ hδ₂, fun s hs hts hsδ hsτ ↦ ?_⟩
+      have hs1 : s < t + δ₁ := hsδ.trans_le (by linarith [min_le_left δ₁ δ₂])
+      have hs2 : s < t + δ₂ := hsδ.trans_le (by linarith [min_le_right δ₁ δ₂])
+      have hd : ∀ u ∈ T, t ≤ u → u < s → -P.α ≤ T.deltaDeriv x u := by
+        intro u hu htu hus
+        rcases htu.lt_or_eq with h | h
+        · have := hS₂ u hu h (hus.trans hs2)
+          linarith
+        · rw [← h]; exact hdt
+      refine ⟨hS₁ s hs hts hs1, by linarith [hS₂ s hs hts hs2], ?_⟩
+      have := le_of_hasDeltaDerivAt_nonpos (f := fun u ↦ -(x u - P.β + P.α * (u - P.a)))
+        (f' := fun u ↦ -(T.deltaDeriv x u - 0 + P.α * (1 - 0))) ht hs hts.le
+        (fun u hu htu hus ↦ ⟨(((hx.1.1 u (P.mem_kappa_of_le_b hu
+          (hus.le.trans (hsτ.trans hτb.le)))).hasDeltaDerivAt.sub (hasDeltaDerivAt_const T _ u)).add
+          (((hasDeltaDerivAt_id T u).sub (hasDeltaDerivAt_const T _ u)).const_mul _)).neg,
+          by linarith [hd u hu htu hus]⟩)
+        (((hx.1.continuousOn s hs).sub continuousWithinAt_const).add
+          (continuousWithinAt_const.mul (continuousWithinAt_id.sub continuousWithinAt_const))).neg
+      linarith
+    · intro t ht hat htτ hld hS
+      have htk := P.mem_kappa_of_le_b ht (htτ.trans hτb.le)
+      have h1 := nonneg_of_left (f := fun s ↦ T.deltaDeriv x s + P.α) ht hld hat
+        ((continuousWithinAt_deltaDeriv hx.1 htk).add continuousWithinAt_const)
+        (fun s hs h1 h2 ↦ by linarith [(hS s hs h1 h2).2.1])
+      have h2 := nonneg_of_left (f := fun s ↦ x s - (P.β - P.α * (s - P.a))) ht hld hat
+        ((hx.1.continuousOn t ht).sub (continuousWithinAt_const.sub (continuousWithinAt_const.mul
+          (continuousWithinAt_id.sub continuousWithinAt_const))))
+        (fun s hs h1 h2 ↦ by linarith [(hS s hs h1 h2).2.2])
+      exact ⟨(hpos t hat.le htτ).trans_le (by linarith), by linarith, by linarith⟩
+  -- the derivative at `τ`
+  have hdτ : ∀ ν ≤ P.lambdaStar, -P.α + (1 + P.lambdaStar - ν) * (P.β / 2) * (τ - P.a) ≤
+      T.deltaDeriv (P.sol ν) τ := by
+    intro ν hν
+    have hx := P.sol_isSolution ν
+    set x := P.sol ν
+    have hx1 : T.deltaDeriv x P.a = -P.α := by rw [← P.deltaDeriv_sol_rho_a ν, hr]
+    set M := 1 + P.lambdaStar - ν with hM
+    have := le_of_hasDeltaDerivAt_nonpos
+      (f := fun u ↦ -P.α + M * (P.β / 2) * (u - P.a) - T.deltaDeriv x u)
+      (f' := fun u ↦ 0 + M * (P.β / 2) * (1 - 0) - -((P.q u + ν) * x (T.σ u)))
+      P.a_mem hτT haτ.le
+      (fun u hu hau huτ ↦ by
+        have hu2 := P.mem_kappa2_of_lt_b hu (huτ.trans hτb)
+        refine ⟨((hasDeltaDerivAt_const T _ u).add (((hasDeltaDerivAt_id T u).sub
+          (hasDeltaDerivAt_const T _ u)).const_mul _)).sub (P.hasDeltaDerivAt_deltaDeriv hx hu2), ?_⟩
+        have hστ := T.sigma_le_of_lt hτT huτ
+        have hk := key ν hν _ (T.sigma_mem hu) (hau.trans (T.le_sigma u)) hστ
+        have hlin : P.β / 2 ≤ x (T.σ u) := by
+          have : P.α * (T.σ u - P.a) ≤ P.α * (τ - P.a) :=
+            mul_le_mul_of_nonneg_left (by linarith) hα.le
+          linarith [hk.2.2]
+        have hq := P.q_le hu (by rw [hr]; exact hau) (huτ.le.trans hτb.le)
+        have hM0 : 0 ≤ M := by rw [hM]; linarith
+        have : (P.q u + ν) * x (T.σ u) ≤ -M * x (T.σ u) := by
+          rw [hM]; nlinarith [hk.1]
+        nlinarith)
+      ((continuousWithinAt_const.add (continuousWithinAt_const.mul
+        (continuousWithinAt_id.sub continuousWithinAt_const))).sub
+        (continuousWithinAt_deltaDeriv hx.1 (P.mem_kappa_of_le_b hτT hτb.le)))
+    simp only [sub_self, mul_zero, add_zero, hx1] at this
+    linarith
+  refine ⟨τ, P.β / 2, ν₀, hτT, by positivity, min_le_left _ _, by rw [hr]; exact haτ.le, hτb,
+    fun ν hν ↦ ?_, Or.inr (Or.inl ?_)⟩
+  · have hν' : ν ≤ P.lambdaStar := hν.trans (min_le_left _ _)
+    have hk := key ν hν' τ hτT haτ.le le_rfl
+    have hd := hdτ ν hν'
+    have hM : 2 * P.α / (P.β * (τ - P.a)) ≤ 1 + P.lambdaStar - ν := by
+      linarith [hν.trans (min_le_right _ _)]
+    have hpos : 0 < P.β * (τ - P.a) := mul_pos hβ (by linarith)
+    have hd0 : 0 ≤ T.deltaDeriv (P.sol ν) τ := by
+      rw [div_le_iff₀ hpos] at hM
+      nlinarith
+    refine ⟨hk.1.le, hd0, ?_, fun t ht hat htτ ↦ ?_⟩
+    · have : P.β / 2 ≤ P.sol ν τ := by linarith [hk.2.2]
+      linarith
+    · have hkt := key ν hν' t ht hat.le htτ
+      rintro (h0 | ⟨hls, hneg⟩)
+      · exact hkt.1.ne' h0
+      · have hρ := T.le_rho_of_lt P.a_mem hat
+        have hkρ := key ν hν' _ (T.rho_mem ht) hρ ((T.rho_le t).trans htτ)
+        simp only [Pi.one_apply, one_mul] at hneg
+        nlinarith [mul_pos hkρ.1 hkt.1]
+  · refine tendsto_atTop_mono' atBot ?_ (tendsto_atTop_add_const_left _ (-P.α)
+      ((tendsto_atTop_add_const_left _ (1 + P.lambdaStar) tendsto_neg_atBot_atTop).atTop_mul_const
+        (by have : 0 < τ - P.a := by linarith
+            positivity : (0 : ℝ) < P.β / 2 * (τ - P.a))))
+    filter_upwards [eventually_le_atBot P.lambdaStar] with ν hν
+    have := hdτ ν hν
+    nlinarith
 
 /-- **Lemma 4.99 (vi).** If `λ ≤ λ*` and `n(λ) = 0`, then `n(ν) = 0` for all sufficiently
 negative `ν`. -/
