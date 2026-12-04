@@ -1294,19 +1294,273 @@ theorem exists_start_dense (hr : T.ρ P.a = P.a) (hσa : T.σ P.a = P.a) (hβ : 
     have := hdτ ν hν
     nlinarith
 
-/-- **Lemma 4.99 (vi).** If `λ ≤ λ*` and `n(λ) = 0`, then `n(ν) = 0` for all sufficiently
-negative `ν`. -/
-theorem lemma_4_99_vi {lam : ℝ} (hlam : lam ≤ P.lambdaStar) (h : P.zeroCount lam = 0) :
-    ∀ᶠ ν in atBot, P.zeroCount ν = 0 := by
-  sorry
+theorem exists_start : ∃ t₂ c₀ ν₀, P.IsStart t₂ c₀ ν₀ := by
+  have hab := P.a_lt_b
+  have hσr := P.sigma_rho_a
+  set X₀ := P.β - P.α * T.μ (T.ρ P.a) with hX₀
+  have hxa : ∀ ν, P.sol ν P.a = X₀ := P.sol_a
+  have hda : ∀ ν, T.deltaDeriv (P.sol ν) P.a = -P.α - T.μ (T.ρ P.a) * ((P.q (T.ρ P.a) + ν) * X₀) :=
+    P.deltaDeriv_sol_a
+  have hσab : T.σ P.a ≤ P.b := T.sigma_le_of_lt P.b_mem_T hab
+  have hvac : ∀ ν, ∀ t ∈ T, P.a < t → t ≤ P.a → ¬HasGenZeroAt T 1 (P.sol ν) t :=
+    fun _ _ _ h1 h2 ↦ absurd h1 (not_lt.mpr h2)
+  have hbetween : T.σ P.a < P.b → ∃ s₀ ∈ T, P.a < s₀ ∧ s₀ < P.b :=
+    exists_between_of_sigma_lt P.a_mem P.b_mem_T
+  by_cases hdeg : P.β = P.α * T.μ (T.ρ P.a)
+  · -- degenerate case: `x(a) = 0`, `x^Δ(a) = 1`
+    have hα : P.α = -1 := P.norm_a.2 hdeg
+    have hX : X₀ = 0 := by rw [hX₀, hdeg]; ring
+    refine ⟨P.a, 1, P.lambdaStar, P.a_mem, one_pos, le_rfl, P.rho_a_le_a, hab, fun ν _ ↦ ?_, ?_⟩
+    · rw [hxa, hda, hX, hα]
+      exact ⟨le_rfl, by norm_num, by norm_num, hvac ν⟩
+    · rcases hσab.lt_or_eq with h | h
+      · exact Or.inl (hbetween h)
+      · exact Or.inr (Or.inr ⟨hdeg, rfl, h⟩)
+  have hXpos : 0 < X₀ := P.norm_a.1 hdeg
+  rcases (T.mu_nonneg (T.ρ P.a)).lt_or_eq with hμ | hμ
+  · -- `ρ(a) < a`: `x(a) = X₀ > 0` and `x^Δ(a) → ∞`
+    set μ := T.μ (T.ρ P.a)
+    set C := -P.α - μ * P.q (T.ρ P.a) * X₀
+    have hda' : ∀ ν, T.deltaDeriv (P.sol ν) P.a = C - μ * X₀ * ν := fun ν ↦ by rw [hda]; ring
+    have hμX : 0 < μ * X₀ := mul_pos hμ hXpos
+    refine ⟨P.a, X₀, min P.lambdaStar (C / (μ * X₀)), P.a_mem, hXpos, min_le_left _ _,
+      P.rho_a_le_a, hab, fun ν hν ↦ ?_, Or.inr (Or.inl ?_)⟩
+    · have hν' : ν * (μ * X₀) ≤ C := by
+        have := hν.trans (min_le_right _ _)
+        rwa [le_div_iff₀ hμX] at this
+      have hd0 : 0 ≤ T.deltaDeriv (P.sol ν) P.a := by rw [hda']; linarith
+      rw [hxa]
+      exact ⟨hXpos.le, hd0, by linarith, hvac ν⟩
+    · simp only [hda']
+      exact tendsto_atTop_add_const_left _ C
+        (by simpa [mul_comm] using tendsto_neg_atBot_atTop.atTop_mul_const hμX)
+  · -- `ρ(a) = a`, `a` right-dense, `x(a) = β > 0`
+    have hσρ : T.σ (T.ρ P.a) = T.ρ P.a := (T.mu_eq_zero_iff _).mp hμ.symm
+    have hr : T.ρ P.a = P.a := by rw [← hσρ, hσr]
+    have hσa : T.σ P.a = P.a := by rw [← hr, hσρ]
+    have hβ : 0 < P.β := by rw [hX₀, ← hμ, mul_zero, sub_zero] at hXpos; exact hXpos
+    rcases le_or_gt P.α 0 with hα | hα
+    · refine ⟨P.a, P.β, P.lambdaStar, P.a_mem, hβ, le_rfl, P.rho_a_le_a, hab, fun ν _ ↦ ?_,
+        Or.inl (hbetween (by rw [hσa]; exact hab))⟩
+      have h1 : P.sol ν P.a = P.β := by rw [hxa, hX₀, ← hμ, mul_zero, sub_zero]
+      have h2 : T.deltaDeriv (P.sol ν) P.a = -P.α := by rw [hda, ← hμ, zero_mul, sub_zero]
+      rw [h1, h2]
+      exact ⟨hβ.le, by linarith, by linarith, hvac ν⟩
+    · exact P.exists_start_dense hr hσa hβ hα
+
+/-- From a start point, `x(·, ν)` has no generalized zeros in `(a, b)` for `ν ≤ ν₀`. -/
+theorem genZeros_eq_empty_of_start {t₂ c₀ ν₀ : ℝ} (hS : P.IsStart t₂ c₀ ν₀) {ν : ℝ}
+    (hν : ν ≤ ν₀) : P.genZeros (P.sol ν) = ∅ := by
+  obtain ⟨ht₂, -, hν₀, hrt₂, ht₂b, hS', -⟩ := hS
+  obtain ⟨h0, h1, -, hno⟩ := hS' ν hν
+  have hν' := hν.trans hν₀
+  have hiv := P.lemma_4_99_iv hν' (P.sol_isSolution ν) (P.sol_ne_zero ν) ht₂ hrt₂ ht₂b.le
+    (mul_nonneg h0 h1)
+  ext t
+  simp only [genZeros, Set.mem_ofPred_eq, Set.mem_empty_iff_false, iff_false]
+  rintro ⟨ht, hz⟩
+  have hgz : P.a < t ∧ t ≤ P.b ∧ HasGenZeroAt T 1 (P.sol ν) t := by
+    rcases hz with ⟨h1, h2, h3⟩ | ⟨h1, h2, h3, h4⟩
+    · exact ⟨h1, h2.le, Or.inl h3⟩
+    · exact ⟨h1, h2, Or.inr ⟨h3, by simpa using h4⟩⟩
+  obtain ⟨hat, htb, hg⟩ := hgz
+  rcases le_or_gt t t₂ with h | h
+  · exact hno t ht hat h hg
+  · exact hiv t ht h htb hg
 
 /-- **Theorem 4.100.** `n(λ) = 0` for all sufficiently negative `λ`. -/
 theorem zeroCount_atBot : ∀ᶠ lam in atBot, P.zeroCount lam = 0 := by
-  sorry
+  obtain ⟨t₂, c₀, ν₀, hS⟩ := P.exists_start
+  filter_upwards [eventually_le_atBot ν₀] with ν hν
+  rw [zeroCount, P.genZeros_eq_empty_of_start hS hν, Set.encard_empty]
 
-/-- **Theorem 4.100.** `A(λ) → ∞` as `λ → -∞`. -/
-theorem charFun_atBot : Tendsto P.charFun atBot atTop := by
-  sorry
+/-- **Lemma 4.99 (vi).** If `λ ≤ λ*` and `n(λ) = 0`, then `n(ν) = 0` for all sufficiently
+negative `ν`. (By Theorem 4.100 the hypotheses are not needed.) -/
+theorem lemma_4_99_vi {lam : ℝ} (_hlam : lam ≤ P.lambdaStar) (_h : P.zeroCount lam = 0) :
+    ∀ᶠ ν in atBot, P.zeroCount ν = 0 :=
+  P.zeroCount_atBot
+
+theorem tendsto_lin {C : ℝ} (hC : 0 < C) :
+    Tendsto (fun ν ↦ (1 + P.lambdaStar - ν) * C) atBot atTop := by
+  have h := (tendsto_atTop_add_const_left _ (1 + P.lambdaStar) tendsto_neg_atBot_atTop).atTop_mul_const
+    hC
+  simpa [sub_eq_add_neg] using h
+
+/-- `x^Δ(b, ν) → ∞` as `ν → -∞`, with a linear lower bound. -/
+theorem deltaDeriv_b_ge {t₂ c₀ ν₀ : ℝ} (hS : P.IsStart t₂ c₀ ν₀) :
+    ∃ C > 0, ∀ ν ≤ ν₀, (1 + P.lambdaStar - ν) * C ≤ T.deltaDeriv (P.sol ν) P.b := by
+  obtain ⟨ht₂, hc₀, hν₀, hrt₂, ht₂b, hS', -⟩ := hS
+  set h := P.b - t₂ with hh
+  have hh0 : 0 < h := by rw [hh]; linarith
+  set m := min h (1 / 2 * (h * h)) with hm
+  have hm0 : 0 < m := lt_min hh0 (by positivity)
+  refine ⟨c₀ * m, mul_pos hc₀ hm0, fun ν hν ↦ ?_⟩
+  obtain ⟨h0, h1, hc, -⟩ := hS' ν hν
+  have hν' := hν.trans hν₀
+  have hg := P.deltaDeriv_ge_growth hν' (P.sol_isSolution ν) (P.sol_ne_zero ν) ht₂ hrt₂ h0 h1
+    P.b_mem_T ht₂b.le le_rfl
+  have hM : 0 ≤ 1 + P.lambdaStar - ν := by linarith
+  have e : c₀ * m ≤ P.sol ν t₂ * h + T.deltaDeriv (P.sol ν) t₂ * (1 / 2 * (h * h)) := by
+    have := mul_le_mul_of_nonneg_left (min_le_left h (1 / 2 * (h * h))) h0
+    have := mul_le_mul_of_nonneg_left (min_le_right h (1 / 2 * (h * h))) h1
+    nlinarith
+  rw [← hh] at hg
+  nlinarith [mul_le_mul_of_nonneg_left e hM]
+
+/-- **Theorem 4.100.** `A(λ) → ∞` as `λ → -∞`, unless `β = αμ(ρ(a))`, `δ = 0` and
+`σ(a) = b`; in that case `A(λ) = μ(a) > 0` for all `λ` (`charFun_eq_mu`). -/
+theorem charFun_atBot (hP : ¬(P.β = P.α * T.μ (T.ρ P.a) ∧ P.δ = 0 ∧ T.σ P.a = P.b)) :
+    Tendsto P.charFun atBot atTop := by
+  obtain ⟨t₂, c₀, ν₀, hS⟩ := P.exists_start
+  obtain ⟨C, hC, hCb⟩ := P.deltaDeriv_b_ge hS
+  obtain ⟨ht₂, hc₀, hν₀, hrt₂, ht₂b, hS', halt⟩ := hS
+  have hnn : ∀ ν ≤ ν₀, ∀ t ∈ T, t₂ ≤ t → t ≤ P.b →
+      0 ≤ P.sol ν t ∧ 0 ≤ T.deltaDeriv (P.sol ν) t := fun ν hν ↦
+    P.nonneg_of_start (hν.trans hν₀) (P.sol_isSolution ν) (P.sol_ne_zero ν) ht₂ hrt₂
+      (hS' ν hν).1 (hS' ν hν).2.1
+  by_cases hδ : P.δ = 0
+  · have hγ : P.γ = 1 := P.norm_b.2 hδ
+    have hA : ∀ ν, P.charFun ν = P.sol ν P.b := fun ν ↦ by
+      simp [charFun, Rb, hγ, hδ]
+    rw [show P.charFun = fun ν ↦ P.sol ν P.b from funext hA]
+    rcases halt with ⟨s₀, hs₀, h2s, hsb⟩ | htend | ⟨hdeg, hta, hσ⟩
+    · -- an interior point `s₀`
+      set h := s₀ - t₂ with hh
+      have hh0 : 0 < h := by rw [hh]; linarith
+      set m := min h (1 / 2 * (h * h))
+      have hm0 : 0 < m := lt_min hh0 (by positivity)
+      refine tendsto_atTop_mono' atBot ?_ (P.tendsto_lin (C := c₀ * m * (P.b - s₀))
+        (by have : 0 < P.b - s₀ := by linarith
+            positivity))
+      filter_upwards [eventually_le_atBot ν₀] with ν hν
+      have hν' := hν.trans hν₀
+      obtain ⟨h0, h1, hc, -⟩ := hS' ν hν
+      have hx := P.sol_isSolution ν
+      have hne := P.sol_ne_zero ν
+      have hg := P.deltaDeriv_ge_growth hν' hx hne ht₂ hrt₂ h0 h1 hs₀ h2s.le hsb.le
+      obtain ⟨hs0, hs1⟩ := hnn ν hν s₀ hs₀ h2s.le hsb.le
+      have htan := P.ge_tangent hν' hx hne hs₀ (hrt₂.trans h2s.le) hs0 hs1 P.b_mem_T hsb.le
+        le_rfl
+      have hM : 0 ≤ 1 + P.lambdaStar - ν := by linarith
+      have e : c₀ * m ≤ P.sol ν t₂ * h + T.deltaDeriv (P.sol ν) t₂ * (1 / 2 * (h * h)) := by
+        have := mul_le_mul_of_nonneg_left (min_le_left h (1 / 2 * (h * h))) h0
+        have := mul_le_mul_of_nonneg_left (min_le_right h (1 / 2 * (h * h))) h1
+        nlinarith
+      have e2 : (1 + P.lambdaStar - ν) * (c₀ * m) ≤ T.deltaDeriv (P.sol ν) s₀ := by
+        nlinarith [mul_le_mul_of_nonneg_left e hM]
+      have : 0 < P.b - s₀ := by linarith
+      nlinarith [mul_le_mul_of_nonneg_right e2 this.le]
+    · -- `x^Δ(t₂) → ∞`
+      refine tendsto_atTop_mono' atBot ?_ (htend.atTop_mul_const (by linarith : 0 < P.b - t₂))
+      filter_upwards [eventually_le_atBot ν₀] with ν hν
+      have hν' := hν.trans hν₀
+      obtain ⟨h0, h1, -, -⟩ := hS' ν hν
+      have := P.ge_tangent hν' (P.sol_isSolution ν) (P.sol_ne_zero ν) ht₂ hrt₂ h0 h1 P.b_mem_T
+        ht₂b.le le_rfl
+      linarith
+    · exact absurd ⟨hdeg, hδ, hσ⟩ hP
+  · have hδ0 : 0 < P.δ := P.norm_b.1 hδ
+    set K := (2 * |P.γ| + 1) / P.δ with hK
+    have hK0 : 0 < K := by positivity
+    -- eventually `x^Δ(b) ≥ K x(b)`
+    have hratio : ∀ᶠ ν in atBot, K * P.sol ν P.b ≤ T.deltaDeriv (P.sol ν) P.b := by
+      rcases T.isLeftScattered_or_isLeftDense_or_isLeast P.b_mem_T with hls | hld | hleast
+      · have hρT := T.rho_mem P.b_mem_T
+        have hρb := hls.rho_lt
+        have h2ρ : t₂ ≤ T.ρ P.b := T.le_rho_of_lt ht₂ ht₂b
+        have hρ2 := P.mem_kappa2_of_lt_b hρT hρb
+        have hμ : 0 < T.μ (T.ρ P.b) := (T.isRightScattered_rho_of_isLeftScattered hls).mu_pos
+        filter_upwards [eventually_le_atBot (min ν₀ (1 + P.lambdaStar - K / T.μ (T.ρ P.b)))]
+          with ν hν
+        have hν1 := hν.trans (min_le_left _ _)
+        have hν2 := hν.trans (min_le_right _ _)
+        have hν' := hν1.trans hν₀
+        have h := P.deltaDeriv_sigma (P.sol_isSolution ν) hρ2
+        rw [T.sigma_rho_of_isLeftScattered hls] at h
+        obtain ⟨hρ0, hρ1⟩ := hnn ν hν1 _ hρT h2ρ hρb.le
+        obtain ⟨hb0, -⟩ := hnn ν hν1 _ P.b_mem_T ht₂b.le le_rfl
+        have hq := P.q_le hρT (P.rho_a_le_a.trans (T.le_rho_of_lt P.a_mem P.a_lt_b)) hρb.le
+        have hKμ : K ≤ T.μ (T.ρ P.b) * (1 + P.lambdaStar - ν) := by
+          have : K / T.μ (T.ρ P.b) ≤ 1 + P.lambdaStar - ν := by linarith
+          rw [div_le_iff₀ hμ] at this
+          linarith
+        rw [h]
+        have : K * P.sol ν P.b ≤ T.μ (T.ρ P.b) * (1 + P.lambdaStar - ν) * P.sol ν P.b :=
+          mul_le_mul_of_nonneg_right hKμ hb0
+        have : T.μ (T.ρ P.b) * (1 + P.lambdaStar - ν) * P.sol ν P.b ≤
+            -(T.μ (T.ρ P.b) * ((P.q (T.ρ P.b) + ν) * P.sol ν P.b)) := by
+          have : 1 + P.lambdaStar - ν ≤ -(P.q (T.ρ P.b) + ν) := by linarith
+          have := mul_le_mul_of_nonneg_right this hb0
+          nlinarith [hμ.le]
+        linarith
+      · obtain ⟨s, hsT, hs1, hs2⟩ := (T.isLeftDense_iff P.b_mem_T).mp hld
+          (min (P.b - t₂) (1 / (2 * K))) (lt_min (by linarith) (by positivity))
+        have h2s : t₂ < s := by linarith [min_le_left (P.b - t₂) (1 / (2 * K))]
+        set h := P.b - s with hh
+        have hh0 : 0 < h := by rw [hh]; linarith
+        have hhK : h ≤ 1 / (2 * K) := by linarith [min_le_right (P.b - t₂) (1 / (2 * K))]
+        filter_upwards [eventually_le_atBot (min ν₀ (1 + P.lambdaStar - 2 * K / h))] with ν hν
+        have hν1 := hν.trans (min_le_left _ _)
+        have hν2 := hν.trans (min_le_right _ _)
+        have hν' := hν1.trans hν₀
+        obtain ⟨h0, h1, -, -⟩ := hS' ν hν1
+        obtain ⟨hr1, hr2⟩ := P.ratio_bounds hν' (P.sol_isSolution ν) (P.sol_ne_zero ν) ht₂ hrt₂
+          h0 h1 hsT h2s.le hs2.le
+        obtain ⟨hs0, hs1'⟩ := hnn ν hν1 s hsT h2s.le hs2.le
+        rw [← hh] at hr1 hr2
+        have hM : 2 * K ≤ (1 + P.lambdaStar - ν) * h := by
+          have : 2 * K / h ≤ 1 + P.lambdaStar - ν := by linarith
+          rw [div_le_iff₀ hh0] at this
+          linarith
+        have hKh : 2 * K * h ≤ 1 := by
+          rw [le_div_iff₀ (by positivity)] at hhK; linarith
+        set D := T.deltaDeriv (P.sol ν) P.b
+        have hD0 : 0 ≤ D := (hnn ν hν1 _ P.b_mem_T ht₂b.le le_rfl).2
+        -- `2K x(s) ≤ D` and `2K h D ≤ D`
+        have e1 : 2 * K * P.sol ν s ≤ D := by
+          have : 2 * K * P.sol ν s ≤ (1 + P.lambdaStar - ν) * h * P.sol ν s :=
+            mul_le_mul_of_nonneg_right hM hs0
+          nlinarith
+        have e2 : 2 * K * (h * D) ≤ D := by nlinarith
+        nlinarith
+      · exact absurd (hleast.2 ht₂) (not_le.mpr ht₂b)
+    refine tendsto_atTop_mono' atBot ?_ (P.tendsto_lin (C := P.δ / 2 * C) (by positivity))
+    filter_upwards [hratio, eventually_le_atBot ν₀] with ν hr hν
+    have hb := hCb ν hν
+    obtain ⟨hb0, hb1⟩ := hnn ν hν _ P.b_mem_T ht₂b.le le_rfl
+    simp only [charFun, Rb]
+    have e1 : P.γ * P.sol ν P.b ≥ -|P.γ| * P.sol ν P.b := by
+      nlinarith [neg_abs_le P.γ]
+    have e2 : (2 * |P.γ| + 1) * P.sol ν P.b ≤ P.δ * T.deltaDeriv (P.sol ν) P.b := by
+      have := mul_le_mul_of_nonneg_left hr hδ0.le
+      rw [hK, ← mul_assoc, mul_div_cancel₀ _ hδ0.ne'] at this
+      exact this
+    have e3 : |P.γ| * P.sol ν P.b ≤ P.δ / 2 * T.deltaDeriv (P.sol ν) P.b := by
+      nlinarith [abs_nonneg P.γ]
+    have e4 : P.δ / 2 * ((1 + P.lambdaStar - ν) * C) ≤ P.δ / 2 * T.deltaDeriv (P.sol ν) P.b :=
+      mul_le_mul_of_nonneg_left hb (by positivity)
+    nlinarith
+
+/-- In the exceptional case of Theorem 4.100, `A(λ) = μ(a) > 0`. -/
+theorem charFun_eq_mu (hP : P.β = P.α * T.μ (T.ρ P.a) ∧ P.δ = 0 ∧ T.σ P.a = P.b) (lam : ℝ) :
+    P.charFun lam = T.μ P.a ∧ 0 < T.μ P.a := by
+  obtain ⟨hdeg, hδ, hσ⟩ := hP
+  have hγ : P.γ = 1 := P.norm_b.2 hδ
+  have hα : P.α = -1 := P.norm_a.2 hdeg
+  have hak : P.a ∈ T.kappa := P.mem_kappa_of_le_b P.a_mem P.a_lt_b.le
+  have h := sol_sigma (P.sol_isSolution lam).1 hak
+  rw [hσ, P.sol_a, P.deltaDeriv_sol_a, hdeg, hα] at h
+  refine ⟨?_, by rw [T.mu_pos_iff, hσ]; exact P.a_lt_b⟩
+  simp only [charFun, Rb, hγ, hδ, h]
+  ring
+
+/-- `A(λ) > 0` for all sufficiently negative `λ`; in particular the eigenvalues of (4.51) are
+bounded below. -/
+theorem charFun_pos_atBot : ∀ᶠ lam in atBot, 0 < P.charFun lam := by
+  by_cases hP : P.β = P.α * T.μ (T.ρ P.a) ∧ P.δ = 0 ∧ T.σ P.a = P.b
+  · exact Eventually.of_forall fun lam ↦ by
+      rw [(P.charFun_eq_mu hP lam).1]; exact (P.charFun_eq_mu hP lam).2
+  · exact (P.charFun_atBot hP).eventually_gt_atTop 0
 
 end SLProblem
 
