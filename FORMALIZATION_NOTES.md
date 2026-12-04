@@ -111,6 +111,12 @@ printed page.
 
 17. **Theorems 4.60, 4.61** are stated for both `ω = ∞` and `ω < ∞` with `ρ(ω) = ω`, limits
     along `T` (`BPCh4.endFilter`).
+    They also assume `a < ω` (`BPCh4.BeforeEnd T a`), not only `a ∈ T`: for `a = ω < ∞` the
+    interval `[a, ω)` is empty, and `∫_a^t Δs / γ₂(s) → 0` as `t → ω⁻`, so (4.29) fails for
+    every choice of `γ₂` (`BPCh4.trench_factorization`, `BPCh4.exists_recessive`). The recessive
+    solution is built as in the book's Theorem 4.61: if `∫_a^ω Δs / (p u u^σ) = L < ∞`, it is
+    `u (L - ∫_a^t Δs / (p u u^σ))`, obtained as a global solution `L u - w` with `w(a) = 0`,
+    `{u; w} = 1`; Trench's factorization is Pólya's factorization with the recessive solution.
 
 29. **Theorem 4.53, converse.** "A positive solution on a subinterval `I` gives disconjugacy on
     `I`" needs the left end `c` of `I = [c, d]` to be a point of `T` (`BPCh4.disconjugate_of_pos`):
