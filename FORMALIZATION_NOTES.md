@@ -272,6 +272,26 @@ printed page.
 42. **Theorem 4.108** is proved the same way, with the boundary conditions at `b` from
     `(γ, δ)`. The minimum is attained at `x_{k+1}` because `R(x_{k+1}) = λ_{k+1}`.
 
+43. **Theorem 4.105** is stated without a proof that survives in the extract (the blueprint
+    sketch mentions a polynomial recursion in `λ` for finite `[a, b]`). The formal proof
+    (`BPCh4/Eigenvalue/Count.lean`) works for finite and infinite `[a, b]` alike. It first counts
+    the eigenvalues of the Dirichlet problem (4.52): `|E| + 1 + def(β - αμ(ρ(a))) = |[a, b]|`.
+    The upper bound comes from Theorem 4.103: an eigenfunction for `λ*_{k+1}` has `k`
+    generalized zeros in `(a, b)`, and none at `σ(a)` when `β = αμ(ρ(a))`.
+
+44. **Test functions for Theorem 4.105.** The lower bound applies Theorem 4.104 to combinations
+    of `x(·, 0)` (only when `β ≠ αμ(ρ(a))`) and functions `Y_p` with `L(Y_p) = ℓ_p` and
+    `Y_p = Y_p^Δ = 0` at `ρ(a)`, where `ℓ_p` are the Lagrange basis polynomials of finitely many
+    points `p` of `[ρ(a), b)` with `σ(p) < b` or `σ(p) = p`. A combination with `y^σ = 0` on
+    `[ρ(a), b)` has all coefficients `0`, so enough independent test functions exist.
+
+45. **Theorem 4.105 for `δ ≠ 0`.** Above all eigenvalues the interlacing gives
+    `|F| = |E| + j(λ)` with `j(λ) ∈ {0, 1}`. To rule out `j(λ) = 0`, `picone_bound` was
+    generalized to allow `x(b, λ) ≠ 0` with `x(b, λ)A(λ)δ ≥ 0`, so that every large `λ` would be
+    at most `R(y)` for a fixed admissible `y`. The point `ρ(b)` may then be used too, because
+    `R_b(y) = 0` and `y(b) = 0` give `y^Δ(b) = 0`. For infinite `[a, b]`, `|F| ≥ |E| = ∞`
+    by the interlacing.
+
 ## Not formalized
 
 Numerical examples and computational exercises: Examples 4.6–4.8, 4.13–4.15, 4.37, 4.38, 4.48,
