@@ -448,6 +448,172 @@ theorem gen_ind (hd : P.β - P.α * T.μ (T.ρ P.a) ≠ 0) (s : Finset ℝ) (hs 
   · exact hc0
   · exact congrFun hsome _
 
+/-! ### The number of Dirichlet eigenvalues -/
+
+/-- Lower bound for (4.52): `|s| ≤ |E| + d` for finite `s ⊆ Q`. -/
+theorem card_le_dirichlet (s : Finset ℝ) (hs : ∀ p ∈ s, p ∈ P.Q) :
+    (s.card : ℕ∞) ≤
+      {ν | P.dirichlet.IsEigenvalue ν}.encard + defect (P.β - P.α * T.μ (T.ρ P.a)) := by
+  unfold defect
+  split_ifs with hd
+  · rcases Nat.lt_or_ge s.card 2 with h | h
+    · calc (s.card : ℕ∞) ≤ (1 : ℕ) := by exact_mod_cast (by omega : s.card ≤ 1)
+        _ ≤ _ := by rw [Nat.cast_one]; exact le_add_self
+    · obtain ⟨l, hl⟩ := P.exists_dirichlet_kth (fun i : s ↦ P.testY s i)
+        (fun i ↦ (P.testY_spec s i).1.1) (fun i ↦ P.Ra_testY s i) (P.testY_ind s hs)
+        (s.card - 2) (by rw [Fintype.card_coe]; omega)
+      have := P.dirichlet.add_one_le_of_isKth hl
+      calc (s.card : ℕ∞) = ((s.card - 2 : ℕ) : ℕ∞) + 1 + 1 := by norm_cast; omega
+        _ ≤ _ := add_le_add this le_rfl
+  · rcases Nat.eq_zero_or_pos s.card with h | h
+    · rw [h, Nat.cast_zero]; exact bot_le
+    · obtain ⟨l, hl⟩ := P.exists_dirichlet_kth (P.gen s) (P.gen_isInD s) (P.Ra_gen s)
+        (P.gen_ind hd s hs) (s.card - 1)
+        (by rw [Fintype.card_option, Fintype.card_coe]; omega)
+      have := P.dirichlet.add_one_le_of_isKth hl
+      rw [add_zero]
+      calc (s.card : ℕ∞) = ((s.card - 1 : ℕ) : ℕ∞) + 1 := by norm_cast; omega
+        _ ≤ _ := this
+
+omit P in
+theorem exists_finset_of_le {S : Set ℝ} {k : ℕ} (hk : (k : ℕ∞) ≤ S.encard) :
+    ∃ s : Finset ℝ, (∀ p ∈ s, p ∈ S) ∧ s.card = k := by
+  obtain ⟨S', hS', hc⟩ := exists_subset_encard_eq hk
+  have hfin : S'.Finite := finite_of_encard_eq_coe hc
+  refine ⟨hfin.toFinset, fun p hp ↦ hS' (hfin.mem_toFinset.1 hp), ?_⟩
+  have := hfin.encard_eq_coe_toFinset_card
+  rw [hc] at this
+  exact_mod_cast this.symm
+
+theorem le_dirichlet_of_le_Q {k : ℕ} (hk : (k : ℕ∞) ≤ P.Q.encard) :
+    (k : ℕ∞) ≤
+      {ν | P.dirichlet.IsEigenvalue ν}.encard + defect (P.β - P.α * T.μ (T.ρ P.a)) := by
+  obtain ⟨s, hs, hsk⟩ := exists_finset_of_le hk
+  rw [← hsk]
+  exact P.card_le_dirichlet s hs
+
+theorem Iab_diff_subset_Q : P.Iab \ {P.b, T.ρ P.b} ⊆ P.Q := by
+  rintro t ⟨⟨ht, hat, htb⟩, hne⟩
+  simp only [mem_insert_iff, mem_singleton_iff, not_or] at hne
+  have htb' : t < P.b := lt_of_le_of_ne htb hne.1
+  refine ⟨ht, P.rho_a_le_a.trans hat, htb', ?_⟩
+  rcases T.sigma_eq_self_or_isRightScattered ht with h | hrs
+  · exact Or.inr h
+  · left
+    refine lt_of_le_of_ne (T.sigma_le_of_lt P.b_mem_T htb') fun h ↦ hne.2 ?_
+    rw [← h, T.rho_sigma_of_isRightScattered hrs]
+
+theorem Iab_le_Q : P.Iab.encard ≤ P.Q.encard + 2 := by
+  have h1 : P.Iab ⊆ (P.Iab \ {P.b, T.ρ P.b}) ∪ {P.b, T.ρ P.b} := fun t ht ↦ by
+    by_cases h : t ∈ ({P.b, T.ρ P.b} : Set ℝ)
+    · exact Or.inr h
+    · exact Or.inl ⟨ht, h⟩
+  have h2 : ({P.b, T.ρ P.b} : Set ℝ).encard ≤ 2 :=
+    (encard_insert_le _ _).trans (by rw [encard_singleton]; rfl)
+  calc P.Iab.encard ≤ (P.Iab \ {P.b, T.ρ P.b}).encard + ({P.b, T.ρ P.b} : Set ℝ).encard :=
+        (encard_le_encard h1).trans (encard_union_le _ _)
+    _ ≤ P.Q.encard + 2 := add_le_add (encard_le_encard P.Iab_diff_subset_Q) h2
+
+theorem Iab_le_Q_of_finite (hfin : P.Iab.Finite) : P.Iab.encard ≤ P.Q.encard + 1 := by
+  have hars := P.isRightScattered_of_finite hfin P.a_mem le_rfl P.a_lt_b
+  have hls := P.scattered_a hars
+  have hρQ : T.ρ P.a ∈ P.Q :=
+    ⟨P.rho_a_mem, le_rfl, P.rho_a_lt_b, Or.inl (by rw [P.sigma_rho_a]; exact P.a_lt_b)⟩
+  have hρ : T.ρ P.a ∉ P.Iab := fun h ↦ absurd h.2.1 (not_le.2 hls.rho_lt)
+  have h1 : P.Iab ⊆ (P.Iab \ {P.b, T.ρ P.b}) ∪ {P.b, T.ρ P.b} := fun t ht ↦ by
+    by_cases h : t ∈ ({P.b, T.ρ P.b} : Set ℝ)
+    · exact Or.inr h
+    · exact Or.inl ⟨ht, h⟩
+  have h2 : ({P.b, T.ρ P.b} : Set ℝ).encard ≤ 2 :=
+    (encard_insert_le _ _).trans (by rw [encard_singleton]; rfl)
+  have h3 : (P.Iab \ {P.b, T.ρ P.b}).encard + 1 ≤ P.Q.encard := by
+    have hsub : (P.Iab \ {P.b, T.ρ P.b}) ∪ {T.ρ P.a} ⊆ P.Q :=
+      union_subset P.Iab_diff_subset_Q (singleton_subset_iff.2 hρQ)
+    have := encard_le_encard hsub
+    rwa [encard_union_eq (disjoint_singleton_right.2 fun (h : T.ρ P.a ∈ P.Iab \ {P.b, T.ρ P.b}) ↦ hρ h.1),
+      encard_singleton] at this
+  have h4 := (encard_le_encard h1).trans (encard_union_le _ _)
+  calc P.Iab.encard ≤ (P.Iab \ {P.b, T.ρ P.b}).encard + 1 + 1 := by
+        refine h4.trans ?_
+        rw [add_assoc, one_add_one_eq_two]
+        exact add_le_add le_rfl h2
+    _ ≤ P.Q.encard + 1 := add_le_add h3 le_rfl
+
+theorem two_le_Iab : 2 ≤ P.Iab.encard := by
+  have hsub : ({P.a, P.b} : Set ℝ) ⊆ P.Iab := by
+    rintro t (rfl | rfl)
+    · exact ⟨P.a_mem, le_rfl, P.a_lt_b.le⟩
+    · exact ⟨P.b_mem_T, P.a_lt_b.le, le_rfl⟩
+  have := encard_le_encard hsub
+  rwa [encard_pair P.a_lt_b.ne] at this
+
+/-- The number of eigenvalues of (4.52): `|E| + 1 + d = N`. -/
+theorem encard_dirichlet :
+    {ν | P.dirichlet.IsEigenvalue ν}.encard + 1 + defect (P.β - P.α * T.μ (T.ρ P.a)) =
+      P.Iab.encard := by
+  set E := {ν | P.dirichlet.IsEigenvalue ν}
+  have hd : defect (P.β - P.α * T.μ (T.ρ P.a)) ≤ 1 := by
+    unfold defect; split_ifs <;> simp
+  by_cases hfin : P.Iab.Finite
+  · obtain ⟨n, hn⟩ := ENat.ne_top_iff_exists.1 hfin.encard_lt_top.ne
+    have hEle : E.encard ≤ n := by
+      by_contra h
+      push Not at h
+      have := P.dirichlet_bound hfin n h
+      rw [← hn] at this
+      have h0 : (n : ℕ∞) + 2 ≤ n := le_trans le_self_add this
+      norm_cast at h0
+      omega
+    obtain ⟨e, he⟩ := ENat.ne_top_iff_exists.1 (ne_top_of_le_ne_top (ENat.natCast_ne_top n) hEle)
+    obtain ⟨dd, hdd, hdd1⟩ : ∃ dd : ℕ, defect (P.β - P.α * T.μ (T.ρ P.a)) = dd ∧ dd ≤ 1 := by
+      unfold defect; split_ifs
+      · exact ⟨1, by simp, le_rfl⟩
+      · exact ⟨0, by simp, Nat.zero_le _⟩
+    have hN2 := P.two_le_Iab
+    rw [← hn] at hN2
+    norm_cast at hN2
+    have hup : e + 1 + dd ≤ n := by
+      rcases Nat.eq_zero_or_pos e with h0 | hpos
+      · omega
+      · have := P.dirichlet_bound hfin (e - 1) (by rw [← he]; exact_mod_cast (by omega))
+        rw [← hn, hdd] at this
+        norm_cast at this
+        omega
+    have hlow : n ≤ e + 1 + dd := by
+      have hQ := P.Iab_le_Q_of_finite hfin
+      rw [← hn] at hQ
+      have hk : ((n - 1 : ℕ) : ℕ∞) ≤ P.Q.encard := by
+        rcases eq_or_ne P.Q.encard ⊤ with h | h
+        · rw [h]; exact le_top
+        · obtain ⟨m, hm⟩ := ENat.ne_top_iff_exists.1 h
+          rw [← hm] at hQ ⊢
+          norm_cast at hQ ⊢
+          omega
+      have := P.le_dirichlet_of_le_Q hk
+      rw [← he, hdd] at this
+      norm_cast at this
+      omega
+    rw [← he, ← hn, hdd]
+    norm_cast
+    omega
+  · have hinf : P.Iab.encard = ⊤ := encard_eq_top_iff.2 hfin
+    have hQ : P.Q.encard = ⊤ := by
+      have := P.Iab_le_Q
+      rw [hinf, top_le_iff] at this
+      by_contra h
+      obtain ⟨m, hm⟩ := ENat.ne_top_iff_exists.1 h
+      rw [← hm] at this
+      exact ENat.natCast_ne_top (m + 2) (by exact_mod_cast this)
+    have hE : E.encard = ⊤ := by
+      by_contra h
+      obtain ⟨e, he⟩ := ENat.ne_top_iff_exists.1 h
+      have := P.le_dirichlet_of_le_Q (k := e + 2) (by rw [hQ]; exact le_top)
+      rw [← he] at this
+      have h' := this.trans (add_le_add le_rfl hd)
+      norm_cast at h'
+      omega
+    rw [hE, hinf, top_add, top_add]
+
 end SLProblem
 
 end BPCh4
