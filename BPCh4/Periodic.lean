@@ -50,6 +50,16 @@ noncomputable def bcPeriodic₂ (τ : ℝ) (x : ℝ → ℝ) : ℝ :=
 
 variable {T}
 
+theorem bcPeriodic₁_eq_endBC (τ : ℝ) : bcPeriodic₁ T τ = endBC T 0 τ 1 0 (-1) 0 := by
+  funext x
+  simp only [bcPeriodic₁, endBC]
+  ring
+
+theorem bcPeriodic₂_eq_endBC (τ : ℝ) : bcPeriodic₂ T τ = endBC T 0 τ 0 1 0 (-1) := by
+  funext x
+  simp only [bcPeriodic₂, endBC]
+  ring
+
 /-- **Theorem 4.88.** If the periodic problem (4.44) has only the trivial solution, then for
 `h ∈ C_rd` and constants `A, B` the problem (4.45) `Lx = h`, `x(0) - x(σ²(τ)) = A`,
 `x^Δ(0) - x^Δ(σ(τ)) = B` has a solution, unique on `[0, σ²(τ)]`. -/
@@ -60,7 +70,13 @@ theorem periodic_existsUnique {p q h : ℝ → ℝ} (hyp : SelfAdjointHyp T p q)
     ∃ x, IsSolution T p q h x ∧ bcPeriodic₁ T τ x = A ∧ bcPeriodic₂ T τ x = B ∧
       ∀ y, IsSolutionOn T p q h y 0 τ → bcPeriodic₁ T τ y = A → bcPeriodic₂ T τ y = B →
         ∀ t ∈ T, 0 ≤ t → t ≤ T.σ (T.σ τ) → y t = x t := by
-  sorry
+  rw [bcPeriodic₁_eq_endBC, bcPeriodic₂_eq_endBC] at htriv ⊢
+  obtain ⟨u, v, hu, hv, hu0, hu1, hv0, hv1, -⟩ := exists_fundamental hyp h0
+  have hdet := (hasOnlyTrivial_endBC_iff hyp h0 hτ hu hv hu0 hu1 hv0 hv1 _ _ _ _ _ _ _ _).mp htriv
+  obtain ⟨y₀, hy₀, -, -⟩ := exists_isSolution hyp hh h0 0 0
+  obtain ⟨x, hx, h1, h2⟩ := exists_endBC h0 hτ hu hv hy₀ hdet A B
+  exact ⟨x, hx, h1, h2, fun y hy hy1 hy2 ↦ eq_of_endBC hyp hh h0 hτ hτ0 htriv hx hy
+    (hy1.trans h1.symm) (hy2.trans h2.symm)⟩
 
 /-- **Theorem 4.89** (Green's function for periodic BVPs). Assume (4.44) has only the trivial
 solution, let `K` be the Cauchy function, and for `s ∈ [0, τ]` let `U(·, s)` solve (4.47):
@@ -80,6 +96,23 @@ theorem isGreenFunction_periodic {p q : ℝ → ℝ} {K U : ℝ → ℝ → ℝ}
       U 0 s = U (T.σ (T.σ τ)) s + K (T.σ (T.σ τ)) s ∧
       T.deltaDeriv (fun t ↦ U t s) 0 = T.deltaDeriv (fun t ↦ U t s + K t s) (T.σ τ)) ∧
     IsGreenFunction T p q 0 τ (bcPeriodic₁ T τ) (bcPeriodic₂ T τ) (greenFun K U) := by
-  sorry
+  have hKs : ∀ s ∈ T, 0 ≤ s → s ≤ τ → IsSolution T p q 0 (fun t ↦ K t s) :=
+    fun s hs _ hsτ ↦ (hK s (mem_kappa_of_le hs hτ.1 hsτ)).1
+  refine ⟨fun s hs hs0 hsτ ↦ ?_, ?_⟩
+  · obtain ⟨hUs, h1, h2⟩ := hU s hs hs0 hsτ
+    simp only [bcPeriodic₁, bcPeriodic₂] at h1 h2
+    refine ⟨hUs.add_homogeneous (hKs s hs hs0 hsτ), by linarith, ?_⟩
+    rw [deltaDeriv_eq_comb (z := fun t ↦ U t s + K t s) (c := 1) (d := 1) hUs.1
+      (hKs s hs hs0 hsτ).1 hτ.2 (fun r _ ↦ by ring)]
+    linarith
+  · rw [bcPeriodic₁_eq_endBC, bcPeriodic₂_eq_endBC] at htriv ⊢
+    refine isGreenFunction_endBC hyp h0 hτ hτ0 htriv hK fun s hs hs0 hsτ ↦ ?_
+    obtain ⟨hUs, h1, h2⟩ := hU s hs hs0 hsτ
+    simp only [bcPeriodic₁, bcPeriodic₂] at h1 h2
+    refine ⟨hUs, ?_, ?_⟩
+    · simp only [endBC]
+      linarith
+    · simp only [endBC]
+      linarith
 
 end BPCh4

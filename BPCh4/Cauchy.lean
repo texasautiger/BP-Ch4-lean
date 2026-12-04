@@ -249,16 +249,20 @@ theorem exists_cauchy_integrand {p q f : ℝ → ℝ} {K : ℝ → ℝ → ℝ} 
   rw [hK.eq_cauchyFormula hyp hu hv hW hs ht hst, cauchyFormula, hC s hs]
   ring
 
-/-- **Theorem 4.24** (variation of constants formula). Let `f ∈ C_rd`, `a ∈ T^κ` and let `K` be
-the Cauchy function of (4.1). Then `x(t) = ∫_a^t K(t, s) f(s) Δs` solves the initial value
-problem `Lx = f`, `x(a) = 0`, `x^Δ(a) = 0`. -/
-theorem variationOfConstants {p q f : ℝ → ℝ} {K : ℝ → ℝ → ℝ} (hyp : SelfAdjointHyp T p q)
-    (hK : IsCauchyFunction T p q K) (hf : T.IsRdContinuous f) {a : ℝ} (ha : a ∈ T.kappa) :
-    IsSolution T p q f (fun t ↦ T.deltaIntegral (fun s ↦ K t s * f s) a t) ∧
-      T.deltaIntegral (fun s ↦ K a s * f s) a a = 0 ∧
-      T.deltaDeriv (fun t ↦ T.deltaIntegral (fun s ↦ K t s * f s) a t) a = 0 := by
+/-- The variation of constants solution in terms of solutions `u`, `v` of (4.1) with
+`p W(u, v) = p(a)`: `X = v ∫_a^t u^σ f / p(a) - u ∫_a^t v^σ f / p(a)` solves `Lx = f`, and
+`X^Δ = v^Δ ∫_a^t u^σ f / p(a) - u^Δ ∫_a^t v^σ f / p(a)` on `T^κ`. -/
+theorem isSolution_voc {p q f u v : ℝ → ℝ} (hyp : SelfAdjointHyp T p q)
+    (hf : T.IsRdContinuous f) {a : ℝ} (ha : a ∈ T.kappa) (hu : IsSolution T p q 0 u)
+    (hv : IsSolution T p q 0 v) (hC : ∀ s ∈ T.kappa, p s * wronskian T u v s = p a) :
+    IsSolution T p q f (fun t ↦ v t * T.deltaIntegral (fun s ↦ u (T.σ s) * f s * (p a)⁻¹) a t -
+        u t * T.deltaIntegral (fun s ↦ v (T.σ s) * f s * (p a)⁻¹) a t) ∧
+      ∀ t ∈ T.kappa, T.HasDeltaDerivAt
+        (fun t ↦ v t * T.deltaIntegral (fun s ↦ u (T.σ s) * f s * (p a)⁻¹) a t -
+          u t * T.deltaIntegral (fun s ↦ v (T.σ s) * f s * (p a)⁻¹) a t)
+        (T.deltaDeriv v t * T.deltaIntegral (fun s ↦ u (T.σ s) * f s * (p a)⁻¹) a t -
+          T.deltaDeriv u t * T.deltaIntegral (fun s ↦ v (T.σ s) * f s * (p a)⁻¹) a t) t := by
   have haT := T.kappa_subset ha
-  obtain ⟨u, v, hu, hv, hu0, hu1, hv0, hv1, hC, hKe⟩ := exists_cauchy_integrand (f := f) hyp hK ha
   have hp := hyp.ne_zero a haT
   obtain ⟨φ, hφ⟩ : ∃ φ : ℝ → ℝ, φ = fun s ↦ u (T.σ s) * f s * (p a)⁻¹ := ⟨_, rfl⟩
   obtain ⟨ψ, hψ⟩ : ∃ ψ : ℝ → ℝ, ψ = fun s ↦ v (T.σ s) * f s * (p a)⁻¹ := ⟨_, rfl⟩
@@ -338,12 +342,34 @@ theorem variationOfConstants {p q f : ℝ → ℝ} {K : ℝ → ℝ → ℝ} (hy
         fun t ht ↦ by linarith [hLX t ht]⟩⟩, hLX⟩
     refine (ContinuousOn.sub ((hv.1.2).mul (hcA.mono T.kappa_subset))
       ((hu.1.2).mul (hcB.mono T.kappa_subset))).congr fun t ht ↦ hqX t ht
-  have hxX : ∀ t ∈ T, X t = T.deltaIntegral (fun s ↦ K t s * f s) a t := by
+  subst hX hφ hψ
+  exact ⟨hXsol, hX1⟩
+
+/-- **Theorem 4.24** (variation of constants formula). Let `f ∈ C_rd`, `a ∈ T^κ` and let `K` be
+the Cauchy function of (4.1). Then `x(t) = ∫_a^t K(t, s) f(s) Δs` solves the initial value
+problem `Lx = f`, `x(a) = 0`, `x^Δ(a) = 0`. -/
+theorem variationOfConstants {p q f : ℝ → ℝ} {K : ℝ → ℝ → ℝ} (hyp : SelfAdjointHyp T p q)
+    (hK : IsCauchyFunction T p q K) (hf : T.IsRdContinuous f) {a : ℝ} (ha : a ∈ T.kappa) :
+    IsSolution T p q f (fun t ↦ T.deltaIntegral (fun s ↦ K t s * f s) a t) ∧
+      T.deltaIntegral (fun s ↦ K a s * f s) a a = 0 ∧
+      T.deltaDeriv (fun t ↦ T.deltaIntegral (fun s ↦ K t s * f s) a t) a = 0 := by
+  have haT := T.kappa_subset ha
+  obtain ⟨u, v, hu, hv, hu0, hu1, hv0, hv1, hC, hKe⟩ := exists_cauchy_integrand (f := f) hyp hK ha
+  obtain ⟨hXsol, hX1⟩ := isSolution_voc hyp hf ha hu hv hC
+  have hφr : T.IsRdContinuous (fun s ↦ u (T.σ s) * f s * (p a)⁻¹) :=
+    ((IsRdContinuous.of_continuousOn hu.1.continuousOn).sigmaComp.mul hf).mul
+      (isRdContinuous_const T _)
+  have hψr : T.IsRdContinuous (fun s ↦ v (T.σ s) * f s * (p a)⁻¹) :=
+    ((IsRdContinuous.of_continuousOn hv.1.continuousOn).sigmaComp.mul hf).mul
+      (isRdContinuous_const T _)
+  have hxX : ∀ t ∈ T, (fun t ↦ v t * T.deltaIntegral (fun s ↦ u (T.σ s) * f s * (p a)⁻¹) a t -
+      u t * T.deltaIntegral (fun s ↦ v (T.σ s) * f s * (p a)⁻¹) a t) t =
+      T.deltaIntegral (fun s ↦ K t s * f s) a t := by
     intro t ht
-    rw [deltaIntegral_cauchy_congr (G := fun t s ↦ v t * φ s - u t * ψ s) ha ht
-      (fun s hs hst ↦ by rw [hKe s hs t ht hst, hφ, hψ]),
+    rw [deltaIntegral_cauchy_congr (G := fun t s ↦ v t * (u (T.σ s) * f s * (p a)⁻¹) -
+        u t * (v (T.σ s) * f s * (p a)⁻¹)) ha ht (fun s hs hst ↦ hKe s hs t ht hst),
       T.deltaIntegral_sub (hφr.const_mul _) (hψr.const_mul _) haT ht,
-      T.deltaIntegral_const_mul, T.deltaIntegral_const_mul, hX]
+      T.deltaIntegral_const_mul, T.deltaIntegral_const_mul]
   obtain ⟨hxsol, hxd⟩ := hXsol.congr hxX
   refine ⟨hxsol, T.deltaIntegral_self _ _, ?_⟩
   rw [hxd a ha, (hX1 a ha).deltaDeriv_eq ha, hu1, hv1, T.deltaIntegral_self]
