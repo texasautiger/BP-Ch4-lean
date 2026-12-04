@@ -326,11 +326,14 @@ theorem deltaDeriv_eq_zero_of_eq_zero {f : ℝ → ℝ} {f' t d : ℝ} (ht : t �
       smul_eq_mul] at this
     exact (mul_eq_zero.1 this.symm).resolve_left hrs.mu_pos.ne'
 
-/-- If `y = 0` on `[ρ(a), b]`, then `L(y) = 0` on `Q`. -/
+/-- If `y = 0` on `[ρ(a), b]`, then `L(y) = 0` on `Q`, and on all of `[ρ(a), b)` if moreover
+`y^Δ(b) = 0`. -/
 theorem L_eq_zero_of_eq_zero {y : ℝ → ℝ} (hy : IsInD T 1 y)
-    (h0 : ∀ t ∈ T, T.ρ P.a ≤ t → t ≤ P.b → y t = 0) {p : ℝ} (hp : p ∈ P.Q) :
+    (h0 : ∀ t ∈ T, T.ρ P.a ≤ t → t ≤ P.b → y t = 0) {p : ℝ}
+    (hp : p ∈ P.Q ∨ (p ∈ T ∧ T.ρ P.a ≤ p ∧ p < P.b ∧ T.deltaDeriv y P.b = 0)) :
     L T 1 P.q y p = 0 := by
-  obtain ⟨hpT, hap, hpb, hσ⟩ := hp
+  obtain ⟨hpT, hap, hpb⟩ : p ∈ T ∧ T.ρ P.a ≤ p ∧ p < P.b := by
+    rcases hp with ⟨h1, h2, h3, -⟩ | ⟨h1, h2, h3, -⟩ <;> exact ⟨h1, h2, h3⟩
   have hΔ : ∀ s ∈ T, T.ρ P.a ≤ s → s < P.b → quasiDeriv T 1 y s = 0 := by
     intro s hs h1 h2
     unfold quasiDeriv
@@ -339,18 +342,24 @@ theorem L_eq_zero_of_eq_zero {y : ℝ → ℝ} (hy : IsInD T 1 y)
       (hy.1 s (P.mem_kappa_of_le_b hs h2.le)).hasDeltaDerivAt
       fun r hr h3 h4 ↦ h0 r hr (h1.trans h3) h4
   have hpk := P.mem_kappa2_of_lt_b hpT hpb
-  obtain ⟨d, hdT, hpd, hσd, hdb⟩ : ∃ d ∈ T, p < d ∧ T.σ p ≤ d ∧ d < P.b := by
+  obtain ⟨d, hdT, hpd, hσd, hd0⟩ : ∃ d ∈ T, p < d ∧ T.σ p ≤ d ∧
+      ∀ s ∈ T, p ≤ s → s ≤ d → quasiDeriv T 1 y s = 0 := by
     rcases T.sigma_eq_self_or_isRightScattered hpT with h | hrs
     · obtain ⟨d, hdT, hpd, hdb⟩ := (T.isRightDense_iff hpT).1 ⟨hpT, h, P.b, P.b_mem_T, hpb⟩
         (P.b - p) (by linarith)
-      exact ⟨d, hdT, hpd, h.le.trans hpd.le, by linarith⟩
-    · refine ⟨T.σ p, T.sigma_mem hpT, hrs.lt_sigma, le_rfl, ?_⟩
-      rcases hσ with hσ | hσ
-      · exact hσ
-      · exact absurd hσ hrs.lt_sigma.ne'
+      exact ⟨d, hdT, hpd, h.le.trans hpd.le, fun s hs h1 h2 ↦
+        hΔ s hs (hap.trans h1) (by linarith)⟩
+    · refine ⟨T.σ p, T.sigma_mem hpT, hrs.lt_sigma, le_rfl, fun s hs h1 h2 ↦ ?_⟩
+      rcases (h2.trans (T.sigma_le_of_lt P.b_mem_T hpb)).lt_or_eq with hsb | rfl
+      · exact hΔ s hs (hap.trans h1) hsb
+      · unfold quasiDeriv
+        rw [Pi.one_apply, one_mul]
+        rcases hp with ⟨-, -, -, hσ | hσ⟩ | ⟨-, -, -, hb⟩
+        · exact absurd (h2.trans_lt hσ) (lt_irrefl _)
+        · exact absurd hσ hrs.lt_sigma.ne'
+        · exact hb
   have hd : T.deltaDeriv (quasiDeriv T 1 y) p = 0 :=
-    deltaDeriv_eq_zero_of_eq_zero hpT hdT hpd hσd (hy.3 p hpk).hasDeltaDerivAt
-      fun s hs h1 h2 ↦ hΔ s hs (hap.trans h1) (h2.trans_lt hdb)
+    deltaDeriv_eq_zero_of_eq_zero hpT hdT hpd hσd (hy.3 p hpk).hasDeltaDerivAt hd0
   unfold L
   rw [hd, h0 _ (T.sigma_mem hpT) (hap.trans (T.le_sigma p)) (T.sigma_le_of_lt P.b_mem_T hpb),
     mul_zero, add_zero]
@@ -378,7 +387,9 @@ theorem Ra_testY (s : Finset ℝ) (p : ℝ) : P.Ra (P.testY s p) = 0 := by
   unfold Ra; rw [(P.testY_spec s p).2.1, (P.testY_spec s p).2.2]; ring
 
 /-- The `Y_p`, `p ∈ s ⊆ Q`, are independent modulo functions with `y^σ = 0` on `[ρ(a), b)`. -/
-theorem testY_ind (s : Finset ℝ) (hs : ∀ p ∈ s, p ∈ P.Q) (c : s → ℝ)
+theorem testY_ind (s : Finset ℝ) (hs : ∀ p ∈ s, p ∈ T ∧ T.ρ P.a ≤ p ∧ p < P.b) (c : s → ℝ)
+    (hQ : (∀ p ∈ s, p ∈ P.Q) ∨ (P.δ ≠ 0 ∧ P.γ * ∑ i, c i * P.testY s i P.b +
+      P.δ * ∑ i, c i * T.deltaDeriv (P.testY s i) P.b = 0))
     (h : ∀ t ∈ T, T.ρ P.a ≤ t → t < P.b → ∑ i, c i * P.testY s i (T.σ t) = 0) : c = 0 := by
   have hY := fun p ↦ P.testY_spec s p
   obtain ⟨hyD, hL⟩ := P.isInD_sum Finset.univ (hY 0).1.1 (c := c)
@@ -389,18 +400,27 @@ theorem testY_ind (s : Finset ℝ) (hs : ∀ p ∈ s, p ∈ P.Q) (c : s → ℝ)
     rcases h1.lt_or_eq with h1 | rfl
     · exact hz t ht h1 h2
     · exact Finset.sum_eq_zero fun i _ ↦ by rw [(hY i).2.1, mul_zero]
+  have hp : ∀ i : s, (i : ℝ) ∈ P.Q ∨ ((i : ℝ) ∈ T ∧ T.ρ P.a ≤ i ∧ (i : ℝ) < P.b ∧
+      T.deltaDeriv (fun t ↦ ∑ i, c i * P.testY s i t) P.b = 0) := by
+    intro i
+    rcases hQ with hQ | ⟨hδ, hbc⟩
+    · exact Or.inl (hQ i i.2)
+    · refine Or.inr ⟨(hs i i.2).1, (hs i i.2).2.1, (hs i i.2).2.2, ?_⟩
+      rw [P.deltaDeriv_sum _ (hY 0).1.1 c (fun i : s ↦ (hY i).1.1) P.b_mem]
+      rw [h0 _ P.b_mem_T P.rho_a_lt_b.le le_rfl, mul_zero, zero_add] at hbc
+      exact (mul_eq_zero.1 hbc).resolve_left hδ
   funext i
   have hi := hs i i.2
-  have hLi := P.L_eq_zero_of_eq_zero hyD h0 hi
-  rw [hL i (P.mem_kappa2_of_lt_b hi.1 hi.2.2.1)] at hLi
+  have hLi := P.L_eq_zero_of_eq_zero hyD h0 (hp i)
+  rw [hL i (P.mem_kappa2_of_lt_b hi.1 hi.2.2)] at hLi
   rw [Pi.zero_apply, ← hLi, Finset.sum_eq_single i]
   · have e := Lagrange.eval_basis_self (v := id) (Set.injOn_id _) i.2
     rw [id] at e
-    rw [(hY i).1.2 i (P.mem_kappa2_of_lt_b hi.1 hi.2.2.1), lagr, e, mul_one]
+    rw [(hY i).1.2 i (P.mem_kappa2_of_lt_b hi.1 hi.2.2), lagr, e, mul_one]
   · intro j _ hji
     have e := Lagrange.eval_basis_of_ne (v := id) (fun h' ↦ hji (Subtype.ext h')) i.2
     rw [id] at e
-    rw [(hY j).1.2 i (P.mem_kappa2_of_lt_b hi.1 hi.2.2.1), lagr, e, mul_zero]
+    rw [(hY j).1.2 i (P.mem_kappa2_of_lt_b hi.1 hi.2.2), lagr, e, mul_zero]
   · intro h'; exact absurd (Finset.mem_univ i) h'
 
 /-- The generators `y₀ = x(·, 0)` and `Y_p`, `p ∈ s`. -/
@@ -420,8 +440,10 @@ theorem Ra_gen (s : Finset ℝ) (i : Option s) : P.Ra (P.gen s i) = 0 := by
 
 /-- If `β - αμ(ρ(a)) ≠ 0`, then `y₀` and the `Y_p` are independent modulo functions with
 `y^σ = 0` on `[ρ(a), b)`. -/
-theorem gen_ind (hd : P.β - P.α * T.μ (T.ρ P.a) ≠ 0) (s : Finset ℝ) (hs : ∀ p ∈ s, p ∈ P.Q)
-    (c : Option s → ℝ)
+theorem gen_ind (hd : P.β - P.α * T.μ (T.ρ P.a) ≠ 0) (s : Finset ℝ)
+    (hs : ∀ p ∈ s, p ∈ T ∧ T.ρ P.a ≤ p ∧ p < P.b) (c : Option s → ℝ)
+    (hQ : (∀ p ∈ s, p ∈ P.Q) ∨ (P.δ ≠ 0 ∧ P.γ * ∑ i, c i * P.gen s i P.b +
+      P.δ * ∑ i, c i * T.deltaDeriv (P.gen s i) P.b = 0))
     (h : ∀ t ∈ T, T.ρ P.a ≤ t → t < P.b → ∑ i, c i * P.gen s i (T.σ t) = 0) : c = 0 := by
   have hyD := (P.isInD_sum Finset.univ (P.gen_isInD s none) (c := c) (P.gen_isInD s)).1
   have hΔ := P.deltaDeriv_sum Finset.univ (P.gen_isInD s none) c (P.gen_isInD s)
@@ -440,7 +462,12 @@ theorem gen_ind (hd : P.β - P.α * T.μ (T.ρ P.a) ≠ 0) (s : Finset ℝ) (hs 
   have hc0 : c none = 0 := by
     have : c none * (P.β - P.α * T.μ (T.ρ P.a)) = 0 := by linear_combination -hσ
     exact (mul_eq_zero.1 this).resolve_right hd
-  have hsome := P.testY_ind s hs (fun i ↦ c (some i)) fun t ht h1 h2 ↦ by
+  have hsome := P.testY_ind s hs (fun i ↦ c (some i)) (by
+    rcases hQ with hQ | ⟨hδ, hbc⟩
+    · exact Or.inl hQ
+    · refine Or.inr ⟨hδ, ?_⟩
+      rwa [Fintype.sum_option, Fintype.sum_option, hc0, zero_mul, zero_mul, zero_add,
+        zero_add] at hbc) fun t ht h1 h2 ↦ by
     have := h t ht h1 h2
     rwa [Fintype.sum_option, hc0, zero_mul, zero_add] at this
   funext i
@@ -454,13 +481,16 @@ theorem gen_ind (hd : P.β - P.α * T.μ (T.ρ P.a) ≠ 0) (s : Finset ℝ) (hs 
 theorem card_le_dirichlet (s : Finset ℝ) (hs : ∀ p ∈ s, p ∈ P.Q) :
     (s.card : ℕ∞) ≤
       {ν | P.dirichlet.IsEigenvalue ν}.encard + defect (P.β - P.α * T.μ (T.ρ P.a)) := by
+  have hsQ : ∀ p ∈ s, p ∈ T ∧ T.ρ P.a ≤ p ∧ p < P.b := fun p hp ↦
+    ⟨(hs p hp).1, (hs p hp).2.1, (hs p hp).2.2.1⟩
   unfold defect
   split_ifs with hd
   · rcases Nat.lt_or_ge s.card 2 with h | h
     · calc (s.card : ℕ∞) ≤ (1 : ℕ) := by exact_mod_cast (by omega : s.card ≤ 1)
         _ ≤ _ := by rw [Nat.cast_one]; exact le_add_self
     · obtain ⟨l, hl⟩ := P.exists_dirichlet_kth (fun i : s ↦ P.testY s i)
-        (fun i ↦ (P.testY_spec s i).1.1) (fun i ↦ P.Ra_testY s i) (P.testY_ind s hs)
+        (fun i ↦ (P.testY_spec s i).1.1) (fun i ↦ P.Ra_testY s i)
+        (fun c ↦ P.testY_ind s hsQ c (Or.inl hs))
         (s.card - 2) (by rw [Fintype.card_coe]; omega)
       have := P.dirichlet.add_one_le_of_isKth hl
       calc (s.card : ℕ∞) = ((s.card - 2 : ℕ) : ℕ∞) + 1 + 1 := by norm_cast; omega
@@ -468,7 +498,7 @@ theorem card_le_dirichlet (s : Finset ℝ) (hs : ∀ p ∈ s, p ∈ P.Q) :
   · rcases Nat.eq_zero_or_pos s.card with h | h
     · rw [h, Nat.cast_zero]; exact bot_le
     · obtain ⟨l, hl⟩ := P.exists_dirichlet_kth (P.gen s) (P.gen_isInD s) (P.Ra_gen s)
-        (P.gen_ind hd s hs) (s.card - 1)
+        (fun c ↦ P.gen_ind hd s hsQ c (Or.inl hs)) (s.card - 1)
         (by rw [Fintype.card_option, Fintype.card_coe]; omega)
       have := P.dirichlet.add_one_le_of_isKth hl
       rw [add_zero]
