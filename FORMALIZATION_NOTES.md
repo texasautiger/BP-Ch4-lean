@@ -97,11 +97,17 @@ printed page.
 ## §4.3
 
 15. **The class `𝒜`.** `C¹_prd` functions are given with their derivative, via a finite
-    partition into `C¹_rd` pieces (`BPCh4.IsPiecewiseC1rd`, `BPCh4.IsAdmissible`).
+    partition into `C¹_rd` pieces (`BPCh4.IsPiecewiseC1rd`, `BPCh4.IsAdmissible`). The
+    partition points are only required to be nondecreasing: a piece `[τ, τ]` of length zero says
+    nothing about `u'`, so the class is the same, and the cut-off functions in the proof of
+    Theorem 4.57 can use one fixed partition `a ≤ c ≤ σ(c) ≤ d ≤ σ(d) ≤ σ²(b)`.
 
 16. **Theorem 4.56.** The cut-off function (`0` on `[a, c]`, `x` on `[σ(c), d]`, `0` on
     `[σ(d), σ²(b)]`) and the constants `C`, `D` were rebuilt from the proof
-    (`BPCh4.quadFunctional_cutoff`).
+    (`BPCh4.quadFunctional_cutoff`). The proof also covers `σ(c) = d` with `c < d`
+    (`BPCh4.quadFunctional_cutoff_aux`), which the proof of Theorem 4.57 needs: two consecutive
+    right-scattered points `t₁ < σ(t₁)` with `x(t₁) = 0` and a sign change between `σ(t₁)` and
+    `σ²(t₁)` give `c = t₁`, `d = σ(t₁)`, and the book's "`σ(c) < d`" cannot be arranged.
 
 17. **Theorems 4.60, 4.61** are stated for both `ω = ∞` and `ω < ∞` with `ρ(ω) = ω`, limits
     along `T` (`BPCh4.endFilter`).
@@ -116,6 +122,17 @@ printed page.
     `[t₀, ∞)`, the Riccati inequality gives `x^Δ < 0` on some `[T₁, ∞)`; at a minimum `m ≥ T₁` of
     `Q(t) = ∫_a^t q`, the function `p x^Δ + (∫_m^t q) x` is nonincreasing, so
     `x(t) ≤ x(m) + p(m) x^Δ(m) ∫_m^t Δs/p → -∞` (`BPCh4.leighton_wintner`).
+
+31. **Theorem 4.57 (Jacobi's condition).** In the converse direction, the cut-off function of
+    Theorem 4.56 is admissible only after changing `u^Δ(c)` to `x^Δ(c)` when `μ(c) = 0` (the
+    forward quotient `0/0 = 0` would not match the piece `x` at `c`); this changes `ℱ(u)` by
+    nothing, since the right-dense point `c` has `Δ`-measure `0`. In the direct direction the
+    book extends the Riccati solution `z` to `[a, σ²(b)]` "by making appropriate definitions";
+    instead, the last step `[σ(b), σ²(b))` is computed directly:
+    `z(σ(b)) u²(σ(b)) + μ(σ(b)) p(σ(b)) (u^Δ(σ(b)))² = u²(σ(b)) (p + μz)(σ(b)) / μ(σ(b)) ≥ 0`.
+    The equality case uses that an rd-continuous function vanishing `Δ`-almost everywhere
+    vanishes on `T`, and that `(u/x)^Δ = 0` on each piece, instead of Theorem 2.71
+    (`BPCh4.posDefOn_of_pos_solution`, `BPCh4.disconjugate_of_posDefOn`).
 
 ## §4.4
 
