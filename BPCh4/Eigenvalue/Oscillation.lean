@@ -435,19 +435,35 @@ theorem zeroCount_local (lam : ℝ) :
       exact le_antisymm e1.1 (e2.2 fun h ↦ absurd h h0)
     exact ⟨nhdsWithin_le_nhds hev, nhdsWithin_le_nhds hev⟩
 
-/-- The number of eigenvalues of (4.52) below `λ`. -/
-theorem dirichletCount_local (lam : ℝ) :
-    (∀ᶠ ν in 𝓝[<] lam, {e | P.dirichlet.IsEigenvalue e ∧ e < ν}.encard =
-        {e | P.dirichlet.IsEigenvalue e ∧ e < lam}.encard) ∧
-      ∀ᶠ ν in 𝓝[>] lam, {e | P.dirichlet.IsEigenvalue e ∧ e < ν}.encard =
-        {e | P.dirichlet.IsEigenvalue e ∧ e < lam}.encard +
-          open scoped Classical in if P.sol lam P.b = 0 then 1 else 0 := by
+/-- The number of eigenvalues of (4.51) below `λ`. -/
+noncomputable def eigCount (lam : ℝ) : ℕ∞ :=
+  {ν | P.IsEigenvalue ν ∧ ν < lam}.encard
+
+theorem eigCount_mono {l l' : ℝ} (h : l ≤ l') : P.eigCount l ≤ P.eigCount l' :=
+  encard_le_encard fun _ ⟨he, hlt⟩ ↦ ⟨he, hlt.trans_le h⟩
+
+theorem eigCount_add_one_le {e l : ℝ} (he : P.IsEigenvalue e) (h : e < l) :
+    P.eigCount e + 1 ≤ P.eigCount l := by
+  unfold eigCount
+  rw [← encard_singleton e, ← encard_union_eq]
+  · refine encard_le_encard (union_subset (fun _ ⟨h1, h2⟩ ↦ ⟨h1, h2.trans h⟩) ?_)
+    rintro _ rfl
+    exact ⟨he, h⟩
+  · rw [disjoint_singleton_right]
+    exact fun h' ↦ lt_irrefl _ h'.2
+
+/-- `#{eigenvalues < λ}` is left continuous and jumps by one just after an eigenvalue. -/
+theorem eigCount_local (lam : ℝ) :
+    (∀ᶠ ν in 𝓝[<] lam, P.eigCount ν = P.eigCount lam) ∧
+      ∀ᶠ ν in 𝓝[>] lam, P.eigCount ν =
+        P.eigCount lam + open scoped Classical in if P.IsEigenvalue lam then 1 else 0 := by
   obtain ⟨ε, hε, hiso⟩ := Metric.eventually_nhds_iff.1
-    (eventually_nhdsWithin_iff.1 (P.dirichlet.isolated lam))
-  have hno : ∀ e, |e - lam| < ε → e ≠ lam → ¬P.dirichlet.IsEigenvalue e := fun e h1 h2 ↦
+    (eventually_nhdsWithin_iff.1 (P.isolated lam))
+  have hno : ∀ e, |e - lam| < ε → e ≠ lam → ¬P.IsEigenvalue e := fun e h1 h2 ↦
     hiso (by rwa [Real.dist_eq]) h2
   constructor
   · filter_upwards [Ioo_mem_nhdsLT (sub_lt_self lam hε)] with ν ⟨h1, h2⟩
+    unfold eigCount
     congr 1
     ext e
     refine ⟨fun ⟨he, hlt⟩ ↦ ⟨he, hlt.trans h2⟩, fun ⟨he, hlt⟩ ↦ ⟨he, ?_⟩⟩
@@ -455,27 +471,34 @@ theorem dirichletCount_local (lam : ℝ) :
     push Not at hc
     exact hno e (abs_sub_lt_of_mem hc hlt.le (by linarith)) hlt.ne he
   · filter_upwards [Ioo_mem_nhdsGT (lt_add_of_pos_right lam hε)] with ν ⟨h1, h2⟩
-    have e : {e | P.dirichlet.IsEigenvalue e ∧ e < ν} =
-        {e | P.dirichlet.IsEigenvalue e ∧ e < lam} ∪ {e | e = lam ∧ P.sol lam P.b = 0} := by
+    have e : {e | P.IsEigenvalue e ∧ e < ν} =
+        {e | P.IsEigenvalue e ∧ e < lam} ∪ {e | e = lam ∧ P.IsEigenvalue lam} := by
       ext e
       constructor
       · rintro ⟨he, hlt⟩
         rcases lt_trichotomy e lam with h | h | h
         · exact Or.inl ⟨he, h⟩
-        · exact Or.inr ⟨h, h ▸ (P.dirichlet_isEigenvalue_iff e).1 he⟩
+        · exact Or.inr ⟨h, h ▸ he⟩
         · exact absurd he (hno e (abs_sub_lt_of_mem' h.le hlt.le (by linarith)) h.ne')
       · rintro (⟨he, hlt⟩ | ⟨rfl, h⟩)
         · exact ⟨he, hlt.trans h1⟩
-        · exact ⟨(P.dirichlet_isEigenvalue_iff _).2 h, h1⟩
+        · exact ⟨h, h1⟩
+    unfold eigCount
     rw [e, encard_union_eq]
     · congr 1
       split_ifs with h
-      · rw [show {e | e = lam ∧ P.sol lam P.b = 0} = {lam} by ext e; simp [h],
+      · rw [show {e | e = lam ∧ P.IsEigenvalue lam} = {lam} by ext e; simp [h],
           encard_singleton]
-      · rw [show {e | e = lam ∧ P.sol lam P.b = 0} = ∅ by ext e; simp [h], encard_empty]
+      · rw [show {e | e = lam ∧ P.IsEigenvalue lam} = ∅ by ext e; simp [h], encard_empty]
     · rw [Set.disjoint_left]
       rintro e ⟨-, hlt⟩ ⟨rfl, -⟩
       exact lt_irrefl _ hlt
+
+theorem eigCount_atBot : ∀ᶠ ν in atBot, P.eigCount ν = 0 := by
+  obtain ⟨L, hL⟩ := P.exists_lower_bound
+  filter_upwards [eventually_le_atBot L] with ν h
+  rw [eigCount, encard_eq_zero, eq_empty_iff_forall_notMem]
+  exact fun e ⟨he, hlt⟩ ↦ absurd ((hL e he).trans hlt) (not_lt.2 h)
 
 /-- A real induction: two functions that agree near `-∞`, are left continuous, and have the
 same jumps from the right agree everywhere. -/
@@ -504,14 +527,222 @@ theorem eq_of_local {g h : ℝ → ℕ∞} (hbot : ∀ᶠ ν in atBot, g ν = h 
 eigenvalues of (4.52): `n(λ)` is the number of eigenvalues of (4.52) below `λ`. -/
 theorem zeroCount_eq (lam : ℝ) :
     P.zeroCount lam = {ν | P.dirichlet.IsEigenvalue ν ∧ ν < lam}.encard := by
-  refine eq_of_local ?_ (fun l ↦ (P.zeroCount_local l).1.and (P.dirichletCount_local l).1)
+  refine eq_of_local ?_ (fun l ↦ (P.zeroCount_local l).1.and (P.dirichlet.eigCount_local l).1)
     (fun l hl ↦ ?_) lam
-  · obtain ⟨L, hL⟩ := P.dirichlet.exists_lower_bound
-    filter_upwards [P.zeroCount_atBot, eventually_le_atBot L] with ν h1 h2
-    rw [h1, eq_comm, encard_eq_zero, eq_empty_iff_forall_notMem]
-    exact fun e ⟨he, hlt⟩ ↦ absurd ((hL e he).trans hlt) (not_lt.2 h2)
-  · filter_upwards [(P.zeroCount_local l).2, (P.dirichletCount_local l).2] with ν h1 h2
-    rw [h1, h2, hl]
+  · filter_upwards [P.zeroCount_atBot, P.dirichlet.eigCount_atBot] with ν h1 h2
+    exact h1.trans h2.symm
+  · filter_upwards [(P.zeroCount_local l).2, (P.dirichlet.eigCount_local l).2] with ν h1 h2
+    simp only [dirichlet_isEigenvalue_iff] at h2
+    rw [h1, h2]
+    exact congrArg (· + _) hl
+
+/-! ### Interlacing of the eigenvalues of (4.51) and (4.52)
+
+As `λ` increases, the vector `(x(b, λ), x^Δ(b, λ))` turns clockwise (Theorem 4.96), so for
+`δ > 0` the zeros of `A(λ) = γ x(b, λ) + δ x^Δ(b, λ)` and of `x(b, λ)` alternate, starting with a
+zero of `A`. We encode this as `#{λ_k < λ} = #{λ*_k < λ} + j(λ)`, where `j(λ) = 1` if
+`x(b, λ) = 0` or `A(λ) x(b, λ) < 0`, and `j(λ) = 0` otherwise. -/
+
+theorem eventually_sign_of_hasDerivAt {f : ℝ → ℝ} {d lam : ℝ} (hf : HasDerivAt f d lam)
+    (h0 : f lam = 0) (hd : 0 < d) :
+    (∀ᶠ ν in 𝓝[<] lam, f ν < 0) ∧ ∀ᶠ ν in 𝓝[>] lam, 0 < f ν := by
+  have hs := (hasDerivAt_iff_tendsto_slope.1 hf).eventually (lt_mem_nhds hd)
+  have hs' : ∀ ν, slope f lam ν = f ν / (ν - lam) := by
+    intro ν; rw [slope_def_field, h0, sub_zero]
+  constructor
+  · filter_upwards [nhdsWithin_mono _ (fun _ h ↦ ne_of_lt h) hs, self_mem_nhdsWithin]
+      with ν h1 h2
+    rw [hs'] at h1
+    rcases div_pos_iff.1 h1 with ⟨-, h⟩ | ⟨h, -⟩
+    · exact absurd h (not_lt.2 (sub_nonpos.2 (le_of_lt h2)))
+    · exact h
+  · filter_upwards [nhdsWithin_mono _ (fun _ h ↦ ne_of_gt h) hs, self_mem_nhdsWithin]
+      with ν h1 h2
+    rw [hs'] at h1
+    rcases div_pos_iff.1 h1 with ⟨h, -⟩ | ⟨-, h⟩
+    · exact h
+    · exact absurd h (not_lt.2 (sub_nonneg.2 (le_of_lt h2)))
+
+theorem continuousAt_sol_b (lam : ℝ) : ContinuousAt (fun ν ↦ P.sol ν P.b) lam := by
+  obtain ⟨_, _, h₀, -⟩ := P.hasDerivAt_sol lam P.b_mem_T P.rho_a_lt_b.le le_rfl
+  exact h₀.continuousAt
+
+theorem charFun_eq (lam : ℝ) :
+    P.charFun lam = P.γ * P.sol lam P.b + P.δ * T.deltaDeriv (P.sol lam) P.b := rfl
+
+theorem deltaDeriv_b_ne_zero {lam : ℝ} (h0 : P.sol lam P.b = 0) :
+    T.deltaDeriv (P.sol lam) P.b ≠ 0 := fun h ↦ by
+  have := P.sq_add_sq_pos (P.sol_isSolution lam) (P.sol_ne_zero lam) P.b_mem
+  rw [h0, h] at this; norm_num at this
+
+theorem sol_b_ne_zero_of_charFun {lam : ℝ} (hδ : P.δ ≠ 0) (h0 : P.charFun lam = 0) :
+    P.sol lam P.b ≠ 0 := fun h ↦ by
+  rw [charFun_eq, h, mul_zero, zero_add] at h0
+  exact P.deltaDeriv_b_ne_zero h ((mul_eq_zero.1 h0).resolve_left hδ)
+
+/-- The sign of `s(ν) = A(ν) x(b, ν)` near a zero `λ` of `A`. -/
+theorem sign_at_charFun_zero {lam : ℝ} (hδ : P.δ ≠ 0) (h0 : P.charFun lam = 0) :
+    (∀ᶠ ν in 𝓝[<] lam, 0 < P.charFun ν * P.sol ν P.b) ∧
+      ∀ᶠ ν in 𝓝[>] lam, P.charFun ν * P.sol ν P.b < 0 := by
+  have hδp : 0 < P.δ := P.norm_b.1 hδ
+  have hx0 := P.sol_b_ne_zero_of_charFun hδ h0
+  obtain ⟨d₀, d₁, hA, hid⟩ := P.hasDerivAt_charFun lam
+  have hpos := P.integral_sq_pos (P.sol_isSolution lam) (P.sol_ne_zero lam)
+  set x := P.sol lam P.b
+  have hd : 0 < -((P.γ * d₀ + P.δ * d₁) * x) := by
+    rw [charFun_eq] at h0
+    have : (P.γ * d₀ + P.δ * d₁) * x =
+        -P.δ * T.deltaIntegral (fun τ ↦ P.sol lam (T.σ τ) ^ 2) (T.ρ P.a) P.b := by
+      linear_combination d₀ * h0 + P.δ * hid
+    rw [this]; nlinarith
+  have hf : HasDerivAt (fun ν ↦ -(P.charFun ν * x)) (-((P.γ * d₀ + P.δ * d₁) * x)) lam :=
+    (hA.mul_const x).neg
+  obtain ⟨hl, hr⟩ := eventually_sign_of_hasDerivAt hf (by simp [h0]) hd
+  have hc : ∀ᶠ ν in 𝓝 lam, 0 < P.sol ν P.b * x :=
+    P.eventually_sol_mul_pos lam P.b_mem_T P.rho_a_lt_b.le le_rfl hx0
+  constructor
+  · filter_upwards [hl, nhdsWithin_le_nhds hc] with ν h1 h2
+    have h3 : 0 < P.charFun ν * x := by linarith
+    by_contra h4; push Not at h4
+    nlinarith [mul_pos h3 h2, mul_nonneg (neg_nonneg.2 h4) (mul_self_nonneg x)]
+  · filter_upwards [hr, nhdsWithin_le_nhds hc] with ν h1 h2
+    have h3 : P.charFun ν * x < 0 := by linarith
+    by_contra h4; push Not at h4
+    nlinarith [mul_neg_of_neg_of_pos h3 h2, mul_nonneg h4 (mul_self_nonneg x)]
+
+/-- The sign of `s(ν) = A(ν) x(b, ν)` near a zero `λ` of `x(b, ·)`. -/
+theorem sign_at_sol_zero {lam : ℝ} (hδ : P.δ ≠ 0) (h0 : P.sol lam P.b = 0) :
+    (∀ᶠ ν in 𝓝[<] lam, P.charFun ν * P.sol ν P.b < 0) ∧
+      ∀ᶠ ν in 𝓝[>] lam, 0 < P.charFun ν * P.sol ν P.b := by
+  have hδp : 0 < P.δ := P.norm_b.1 hδ
+  set y := T.deltaDeriv (P.sol lam) P.b
+  have hy := P.deltaDeriv_b_ne_zero h0
+  have hAy : 0 < P.charFun lam * y := by
+    rw [charFun_eq, h0, mul_zero, zero_add]
+    have : 0 < y ^ 2 := by positivity
+    nlinarith
+  have hc : ∀ᶠ ν in 𝓝 lam, 0 < P.charFun ν * y :=
+    (P.continuous_charFun.continuousAt.mul_const y).eventually (lt_mem_nhds hAy)
+  obtain ⟨hl, hr⟩ := P.sol_b_sign h0
+  have hy2 : 0 < y * y := mul_self_pos.2 hy
+  constructor
+  · filter_upwards [hl, nhdsWithin_le_nhds hc] with ν h1 h2
+    by_contra h4; push Not at h4
+    nlinarith [mul_neg_of_pos_of_neg h2 h1, mul_nonneg h4 hy2.le]
+  · filter_upwards [hr, nhdsWithin_le_nhds hc] with ν h1 h2
+    by_contra h4; push Not at h4
+    nlinarith [mul_pos h2 h1, mul_nonneg (neg_nonneg.2 h4) hy2.le]
+
+/-- The correction term `j(λ)` of the interlacing. -/
+noncomputable def jump (lam : ℝ) : ℕ∞ :=
+  open scoped Classical in
+  if P.sol lam P.b = 0 ∨ P.charFun lam * P.sol lam P.b < 0 then 1 else 0
+
+theorem jump_of_pos {lam : ℝ} (h : 0 < P.charFun lam * P.sol lam P.b) : P.jump lam = 0 := by
+  rw [jump, ite_eq_right]
+  rintro (h' | h')
+  · rw [h', mul_zero] at h; exact lt_irrefl 0 h
+  · exact lt_asymm h h'
+
+theorem jump_of_neg {lam : ℝ} (h : P.charFun lam * P.sol lam P.b < 0) : P.jump lam = 1 := by
+  rw [jump, ite_eq_left (Or.inr h)]
+
+theorem jump_local (hδ : P.δ ≠ 0) (lam : ℝ) :
+    (∀ᶠ ν in 𝓝[<] lam, P.jump ν = P.jump lam) ∧
+      ∀ᶠ ν in 𝓝[>] lam, P.jump lam + (open scoped Classical in
+        if P.IsEigenvalue lam then 1 else 0) =
+          (open scoped Classical in if P.sol lam P.b = 0 then 1 else 0) + P.jump ν := by
+  by_cases hA : P.charFun lam = 0
+  · have hx := P.sol_b_ne_zero_of_charFun hδ hA
+    have hj : P.jump lam = 0 := by
+      rw [jump, ite_eq_right]
+      rintro (h | h)
+      · exact hx h
+      · rw [hA, zero_mul] at h; exact lt_irrefl 0 h
+    obtain ⟨hl, hr⟩ := P.sign_at_charFun_zero hδ hA
+    rw [ite_eq_left ((P.isEigenvalue_iff lam).2 hA), ite_eq_right hx, hj]
+    exact ⟨hl.mono fun ν h ↦ P.jump_of_pos h,
+      hr.mono fun ν h ↦ by rw [P.jump_of_neg h]⟩
+  · by_cases hx : P.sol lam P.b = 0
+    · have hj : P.jump lam = 1 := by rw [jump, ite_eq_left (Or.inl hx)]
+      obtain ⟨hl, hr⟩ := P.sign_at_sol_zero hδ hx
+      rw [ite_eq_right (fun h ↦ hA ((P.isEigenvalue_iff lam).1 h)), ite_eq_left hx, hj]
+      exact ⟨hl.mono fun ν h ↦ P.jump_of_neg h,
+        hr.mono fun ν h ↦ by rw [P.jump_of_pos h]⟩
+    · rw [ite_eq_right (fun h ↦ hA ((P.isEigenvalue_iff lam).1 h)), ite_eq_right hx,
+        add_zero]
+      have hs : P.charFun lam * P.sol lam P.b ≠ 0 := mul_ne_zero hA hx
+      have hc : ContinuousAt (fun ν ↦ P.charFun ν * P.sol ν P.b) lam :=
+        P.continuous_charFun.continuousAt.mul (P.continuousAt_sol_b lam)
+      have hev : ∀ᶠ ν in 𝓝 lam, P.jump ν = P.jump lam := by
+        rcases hs.lt_or_gt with h | h
+        · filter_upwards [hc.eventually (gt_mem_nhds h)] with ν hν
+          rw [P.jump_of_neg h, P.jump_of_neg hν]
+        · filter_upwards [hc.eventually (lt_mem_nhds h)] with ν hν
+          rw [P.jump_of_pos h, P.jump_of_pos hν]
+      exact ⟨nhdsWithin_le_nhds hev, nhdsWithin_le_nhds (hev.mono fun _ h ↦ by simp [h])⟩
+
+/-- The interlacing `λ₁ < λ*₁ < λ₂ < λ*₂ < ⋯` for `δ ≠ 0`, in counting form. -/
+theorem eigCount_eq_add_jump (hδ : P.δ ≠ 0) (lam : ℝ) :
+    P.eigCount lam = P.dirichlet.eigCount lam + P.jump lam := by
+  refine eq_of_local (h := fun l ↦ P.dirichlet.eigCount l + P.jump l) ?_
+    (fun l ↦ ?_) (fun l hl ↦ ?_) lam
+  · filter_upwards [P.eigCount_atBot, P.dirichlet.eigCount_atBot, P.charFun_pos_atBot,
+      P.dirichlet.charFun_pos_atBot] with ν h1 h2 h3 h4
+    have h4' : 0 < P.sol ν P.b := by
+      have e : P.dirichlet.charFun ν = P.sol ν P.b := by
+        change 1 * P.sol ν P.b + 0 * T.deltaDeriv (P.sol ν) P.b = _
+        ring
+      rwa [e] at h4
+    rw [h1, h2, P.jump_of_pos (mul_pos h3 h4'), add_zero]
+  · filter_upwards [(P.eigCount_local l).1, (P.dirichlet.eigCount_local l).1,
+      (P.jump_local hδ l).1] with ν h1 h2 h3
+    exact ⟨h1, by rw [h2, h3]⟩
+  · filter_upwards [(P.eigCount_local l).2, (P.dirichlet.eigCount_local l).2,
+      (P.jump_local hδ l).2] with ν h1 h2 h3
+    simp only [dirichlet_isEigenvalue_iff] at h2
+    rw [h1, h2, hl, add_assoc, h3, add_assoc]
+
+theorem dirichlet_isEigenvalue_iff_of_delta (hδ : P.δ = 0) (ν : ℝ) :
+    P.dirichlet.IsEigenvalue ν ↔ P.IsEigenvalue ν := by
+  rw [dirichlet_isEigenvalue_iff, isEigenvalue_iff, charFun_eq, hδ, P.norm_b.2 hδ]
+  simp
+
+/-- At an eigenvalue of (4.51), the two counts agree. -/
+theorem eigCount_eq_of_isEigenvalue {lam : ℝ} (h : P.IsEigenvalue lam) :
+    P.eigCount lam = P.dirichlet.eigCount lam := by
+  by_cases hδ : P.δ = 0
+  · unfold eigCount
+    simp only [P.dirichlet_isEigenvalue_iff_of_delta hδ]
+  · have hA := (P.isEigenvalue_iff lam).1 h
+    have hx := P.sol_b_ne_zero_of_charFun hδ hA
+    rw [P.eigCount_eq_add_jump hδ, jump, ite_eq_right, add_zero]
+    rintro (h' | h')
+    · exact hx h'
+    · rw [hA, zero_mul] at h'; exact lt_irrefl 0 h'
+
+/-- At an eigenvalue of (4.52) with `δ ≠ 0`, (4.51) has one more eigenvalue below. -/
+theorem eigCount_eq_of_dirichlet {lam : ℝ} (hδ : P.δ ≠ 0) (h : P.sol lam P.b = 0) :
+    P.eigCount lam = P.dirichlet.eigCount lam + 1 := by
+  rw [P.eigCount_eq_add_jump hδ, jump, ite_eq_left (Or.inl h)]
+
+theorem le_of_add_one_le_nat {k : ℕ} {m : ℕ∞} (h : m + 1 ≤ k) (h' : (k : ℕ∞) ≤ m) : False := by
+  have := (add_le_add h' (le_refl 1)).trans h
+  norm_cast at this
+  omega
+
+theorem genZeros_eq_of_eq_mul {x y : ℝ → ℝ} {c : ℝ} (hc : c ≠ 0) (h : ∀ t ∈ T, x t = c * y t) :
+    P.genZeros x = P.genZeros y := by
+  ext t
+  simp only [genZeros, mem_ofPred_eq]
+  refine and_congr_right fun ht ↦ ?_
+  have hρ := h _ (T.rho_mem ht)
+  rw [h t ht, hρ]
+  have e : c * y (T.ρ t) * (c * y t) = c ^ 2 * (y (T.ρ t) * y t) := by ring
+  have hc2 : 0 < c ^ 2 := by positivity
+  have e2 : c ^ 2 * (y (T.ρ t) * y t) < 0 ↔ y (T.ρ t) * y t < 0 := by
+    constructor <;> intro h' <;> nlinarith
+  rw [e, mul_eq_zero, or_iff_right hc, e2]
 
 /-- **Theorem 4.104.** Let `λ*_1 < ⋯ < λ*_k` be the first `k` eigenvalues of (4.52), with
 eigenfunctions `x*_ν`, `‖x*_ν^σ‖ = 1`. If `y ∈ 𝔻`, `R_a(y) = 0`, `y(b) = 0`, `y^σ ≠ 0` and
@@ -536,19 +767,51 @@ theorem encard_eigenvalues :
 /-- **Theorem 4.106** (first part). The eigenvalues of (4.51) can be arranged as
 `-∞ < λ₁ < λ₂ < ⋯`: there are finitely many below any bound. -/
 theorem finite_eigenvalues_le (l : ℝ) : {lam | P.IsEigenvalue lam ∧ lam ≤ l}.Finite := by
-  sorry
+  obtain ⟨L, hL⟩ := P.exists_lower_bound
+  have hc : IsCompact ({ν | P.IsEigenvalue ν} ∩ Icc L l) :=
+    isCompact_Icc.inter_left P.isClosed_eigenvalues
+  have hd : IsDiscrete ({ν | P.IsEigenvalue ν} ∩ Icc L l) := by
+    rw [isDiscrete_iff_discreteTopology, discreteTopology_subtype_iff]
+    intro x _
+    rw [inf_principal_eq_bot]
+    filter_upwards [P.isolated x] with y hy
+    exact fun h ↦ hy h.1
+  exact (hc.finite hd).subset fun ν ⟨h1, h2⟩ ↦ ⟨h1, (hL ν h1).le, h2⟩
 
 /-- **Theorem 4.106** (oscillation theorem). An eigenfunction for `λ_{k+1}` has exactly `k`
 generalized zeros in the open interval `(a, b)`. -/
 theorem oscillation {k : ℕ} {lam : ℝ} (hk : P.IsKthEigenvalue k lam) {x : ℝ → ℝ}
     (hx : P.IsEigenfunction lam x) : (P.genZeros x).encard = k := by
-  sorry
+  obtain ⟨c, hc, hxc⟩ := hx.eq_smul
+  rw [P.genZeros_eq_of_eq_mul hc hxc, ← zeroCount, zeroCount_eq, ← hk.2]
+  exact (P.eigCount_eq_of_isEigenvalue hk.1).symm
 
 /-- **Theorem 4.107** (comparison theorem). `λ_k ≤ λ*_k < λ_{k+1}`. -/
 theorem comparison {k : ℕ} {l l' : ℝ} (hl : P.IsKthEigenvalue k l)
     (hl' : P.dirichlet.IsKthEigenvalue k l') :
     l ≤ l' ∧ ∀ l'', P.IsKthEigenvalue (k + 1) l'' → l' < l'' := by
-  sorry
+  have hE : P.sol l' P.b = 0 := (P.dirichlet_isEigenvalue_iff l').1 hl'.1
+  have hl2 : P.eigCount l = k := hl.2
+  have hl'2 : P.dirichlet.eigCount l' = k := hl'.2
+  constructor
+  · by_contra hlt
+    push Not at hlt
+    by_cases hδ : P.δ = 0
+    · have hF : P.IsEigenvalue l' := (P.dirichlet_isEigenvalue_iff_of_delta hδ l').1 hl'.1
+      have h1 := P.eigCount_add_one_le hF hlt
+      rw [P.eigCount_eq_of_isEigenvalue hF, hl'2, hl2] at h1
+      exact le_of_add_one_le_nat h1 le_rfl
+    · have h1 := P.eigCount_mono hlt.le
+      rw [P.eigCount_eq_of_dirichlet hδ hE, hl'2, hl2] at h1
+      exact le_of_add_one_le_nat h1 le_rfl
+  · intro l'' hl''
+    by_contra hle
+    push Not at hle
+    have h1 := P.dirichlet.eigCount_mono hle
+    have h2 : P.eigCount l'' = (k + 1 : ℕ) := hl''.2
+    rw [← P.eigCount_eq_of_isEigenvalue hl''.1, h2, hl'2] at h1
+    norm_cast at h1
+    omega
 
 /-- **Theorem 4.108** (Rayleigh's principle). Let `λ₁ < ⋯ < λ_{k+1}` be the first `k + 1`
 eigenvalues of (4.51) with eigenfunctions `x_ν`, `‖x_ν^σ‖ = 1`. Then
