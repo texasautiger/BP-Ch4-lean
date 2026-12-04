@@ -1,0 +1,140 @@
+# Formalization notes
+
+Places where the Lean statements deliberately differ from, or had to be reconstructed for,
+the text of Bohner & Peterson, *Dynamic Equations on Time Scales* (2001), Chapter 4.
+Each entry names the Lean declaration that carries the decision. These notes will feed the
+`notes` field of the AFTS entry.
+
+The scaffold was written from a text extract of the book in which many displayed formulas are
+lost or garbled; reconstructed formulas are marked as such and should be compared with the
+printed page.
+
+## Setting
+
+1. **Real-valued functions.** Chapter 4 is about real equations (orderings, positivity,
+   oscillation), so all functions are `ℝ → ℝ` (Chapter 3 used `ℂ`). The Wronskian and the
+   Lagrange bracket are new real-valued definitions (`BPCh4.wronskian`,
+   `BPCh4.lagrangeBracket`).
+
+2. **The domain `𝔻` (§4.1).** The book asks that `x^Δ` be continuous on `T^κ`. With `p` only
+   rd-continuous this contradicts Theorem 4.5: where `p` jumps, continuity of both `x^Δ` and
+   `p x^Δ` forces `x^Δ = 0` for every solution, so the initial value problem with `x^Δ(t₀) ≠ 0`
+   has no solution (e.g. `T = [0, 1] ∪ {2, 3}`, `p = 1` on `[0, 1)`, `p(1) = 2`). We ask instead
+   that the quasi-derivative `p x^Δ` be continuous on `T^κ` (`BPCh4.IsInD`); for continuous `p`
+   the two definitions agree.
+
+3. **`T^{κ²}`** is `BPCh3.kappa2 T = {t ∈ T^κ | σ(t) ∈ T^κ}` as in Chapter 3; `Lx = f` is
+   required on `T^{κ²}`.
+
+4. **Theorem 4.5** (`BPCh4.exists_isSolution`, `BPCh4.IsSolution.eq_of_initial`). The book
+   cites Corollary 7.12 / Theorem 8.20; it is proved here directly (uniqueness by a Gronwall
+   estimate, forward existence by Picard iteration, backward existence by linear algebra from
+   forward existence and uniqueness). The initial point is taken in `T^κ` (the book: `T`), as in
+   Chapter 3: at a left-scattered maximum `x^Δ(t₀)` is not determined by `x`.
+
+## §4.1
+
+5. **Exercise 4.10 and Example 4.11** are not formalized: the definitions of `p` and `q` in
+   Exercise 4.10 are lost in the text extract and could not be reconstructed reliably.
+
+6. **Theorems 4.12 and 4.17** are stated as identities `Lx = e_α^σ (x^ΔΔ + a x^Δ + b x)` and
+   `Lx = e_α (x^ΔΔ + α x^{Δσ} + b x^σ)` on `T^{κ²}` (`BPCh4.selfAdjoint_form`,
+   `BPCh4.selfAdjoint_form_sigma`), which is what "can be written in self-adjoint form" means.
+   (4.3) is assumed on `T` (at a maximum `μ = 0`, so this is the same as on `T^κ`).
+
+7. **Theorem 4.19 (Prüfer).** (4.11) and (4.12) were rebuilt from (4.13), (4.14) of the proof.
+   Since `φ` need not be continuous, the theorem is stated for `S = x/ϱ = sin φ` and
+   `C = p x^Δ/ϱ = cos φ`, and asserts their `Δ`-differentiability, implicit in the book
+   (`BPCh4.prufer`).
+
+8. **Cauchy function (Definition 4.21).** Defined for `s ∈ T^κ` (the book: `T^{κ²}`), with
+   `x^Δ(σ(s), s) = 1/p(σ(s))` required only when `σ(s) ∈ T^κ`. In the variation of constants
+   formula `∫_a^t x(t, s) f(s) Δs` with `t = max T` left-scattered, `s = ρ(t) ∉ T^{κ²}` contributes
+   `μ(ρ(t)) x(t, ρ(t)) f(ρ(t))`, so `x(σ(s), s) = 0` is needed there too
+   (`BPCh4.IsCauchyFunction`).
+
+9. **Theorem 4.24** is proved from Theorem 4.33 (variation of parameters) instead of the
+   Leibniz rule (Theorem 1.117), which avoids regularity questions for `x(t, s)` in `s`
+   (`BPCh4.variationOfConstants`).
+
+## §4.2
+
+10. **Generalized zeros in `[a, b]`** (Definition 4.35): `x(t) = 0` with `t ∈ [a, b]`, or a sign
+    change between `ρ(t)` and `t` with `a < t ≤ b` (`BPCh4.IsGenZeroIn`).
+
+11. **(4.19) needs `p > 0`.** (4.17) gives `p + μz = p x^σ/x`, which is `p(t)` at a right-dense
+    `t`; Theorems 4.36 and 4.43 claim `p + μz > 0` without a sign condition on `p` (false on
+    `T = ℝ` for `p = -1`, `q = 0`, `x = 1`). The Riccati equation is stated for `p ≠ 0`, the
+    inequality for `p > 0` (`BPCh4.riccati_of_no_genZero`,
+    `BPCh4.p_add_mu_mul_pos_of_no_genZero`). The same applies to `ρ₂ = p u u^σ > 0` in
+    Theorem 4.59 (`BPCh4.polya_factorization_pos`).
+
+12. **(4.23) rebuilt** from the proof of Theorem 4.46 and Corollaries 4.47, 4.50:
+    `∫_{a₀}^{b₀} q Δt ≥ p(a₀)/μ(a₀) + p(b₀)/μ(b₀)` (`BPCh4.oscillatory_of_integral_ge`).
+
+13. **Theorem 4.51.** (4.28) is stated as a lower bound for the lower limit of
+    `∫_{t₁}^{t_k} q Δt` (allowing `+∞`). The book's proof that `z(t_k) → 0` treats only
+    `z(t_k) ≥ 0` (`BPCh4.oscillatory_of_seq_mu`).
+
+14. **Definition 4.44** is formalized for `sup T = ∞`, the only case used (`BPCh4.IsOscillatory`).
+
+## §4.3
+
+15. **The class `𝒜`.** `C¹_prd` functions are given with their derivative, via a finite
+    partition into `C¹_rd` pieces (`BPCh4.IsPiecewiseC1rd`, `BPCh4.IsAdmissible`).
+
+16. **Theorem 4.56.** The cut-off function (`0` on `[a, c]`, `x` on `[σ(c), d]`, `0` on
+    `[σ(d), σ²(b)]`) and the constants `C`, `D` were rebuilt from the proof
+    (`BPCh4.quadFunctional_cutoff`).
+
+17. **Theorems 4.60, 4.61** are stated for both `ω = ∞` and `ω < ∞` with `ρ(ω) = ω`, limits
+    along `T` (`BPCh4.endFilter`).
+
+## §4.4
+
+18. **Boundary value problems** are posed for solutions on `[a, b]` (`BPCh4.IsSolutionOn`,
+    with `b ∈ T^{κ²}`); uniqueness is on `[a, σ²(b)]`.
+
+19. **Theorem 4.73, symmetry.** The text extract reads `G(t, σ(s)) = G(σ(s), t)`, which fails on
+    `T = ℤ`; (4.39) gives `G(σ(t), s) = G(σ(s), t)` (`BPCh4.green_symm`).
+
+20. **Theorem 4.80.** `G(t, s) < 0` fails when `σ(s) = σ²(b)` (e.g. `T = {0, 1} ∪ [2, 3]`,
+    `a = 0`, `b = 2`, `s = 1`, `x^ΔΔ = 0`: `G(1, 1) = 0` by Corollary 4.76). We prove `G ≤ 0` on
+    `[a, σ²(b)] × [a, b]` and `G < 0` under the extra hypothesis `σ(s) < σ²(b)`
+    (`BPCh4.greenFun_conjugate_neg`).
+
+21. **Theorem 4.81 and Corollary 4.86**: inequalities as in the text extract of Corollary 4.86
+    (`Lu ≤ Lv`, `u ≥ v` at the boundary ⇒ `u ≥ v`). **Definition 4.85**: a generalized zero of
+    `x^Δ` is `x^Δ(t) = 0` or a sign change of `x^Δ` between `ρ(t)` and `t`; the second zero
+    `t₂ ∈ [a, σ(b)]` follows the first (`t₁ ≤ t₂`). The book omits the proof of Corollary 4.86.
+
+22. **Periodic problems (Theorems 4.88, 4.89)** are stated with `a = 0`: the book's boundary
+    points `a + σ²(T)`, `a + σ(T)` and the integral over `[a, σ(T))` agree only for `a = 0`
+    (`BPCh4.periodic_existsUnique`, `BPCh4.isGreenFunction_periodic`).
+
+## §4.5
+
+23. **Problem (4.51)** was rebuilt as `x^ΔΔ + q x^σ + λx^σ = 0`,
+    `R_a(x) = αx(ρ(a)) + βx^Δ(ρ(a)) = 0`, `R_b(x) = γx(b) + δx^Δ(b) = 0`, which matches
+    `A(λ) = x(b, λ){γ + δ x^Δ(b, λ)/x(b, λ)}` and the count in Theorem 4.105. (4.53) rebuilt as
+    `β - αμ(ρ(a)) > 0` if nonzero, `α = -1` otherwise; `δ > 0` if nonzero, `γ = 1` otherwise
+    (`BPCh4.SLProblem`).
+
+24. **(4.55)** is lost; from its use it makes `x(t, λ)` differentiable in `λ`. This is proved
+    (`BPCh4.SLProblem.hasDerivAt_sol`).
+
+25. **`n(λ)`** counts generalized zeros in `(ρ(a), b)` (the book: "`(a, b)`"), as Example 4.110
+    shows (`BPCh4.SLProblem.zeroCount`).
+
+26. **Theorem 4.102**: the boundary term `𝒯 = X x† W(X, x) + W(x̂, y)` was rebuilt from the proof.
+
+27. **Eigenvalue numbering.** `λ_{k+1}` is "the eigenvalue with exactly `k` eigenvalues below it"
+    (`BPCh4.SLProblem.IsKthEigenvalue`); Theorem 4.103 is stated as
+    `n(λ) = #{λ* eigenvalue of (4.52) : λ* < λ}`.
+
+## Not formalized
+
+Numerical examples and computational exercises: Examples 4.6–4.8, 4.13–4.15, 4.37, 4.38, 4.48,
+4.49, 4.52, 4.62, 4.77, 4.90, 4.109, 4.110 and Exercises 4.3, 4.4, 4.9, 4.16, 4.18, 4.25,
+4.39–4.41, 4.63, 4.65, 4.66, 4.78, 4.79, 4.91, 4.98 (Exercise 4.98 is Lemma 4.97, which is
+formalized). Exercise 4.10 and Example 4.11 (item 5).
