@@ -5,8 +5,8 @@
 
 \chapter{Self-adjoint equations (\S 4.1)}
 
-Throughout, $\T$ is a time scale, functions are real-valued, $p, q \in \Crd$ and $p \neq 0$ on
-$\T$, and $\T^{\kappa^2} = \{t \in \T^\kappa : \sigma(t) \in \T^\kappa\}$.
+Throughout, $\T$ is a time scale, functions are real-valued, $p, q \in \Crd$, $p \neq 0$ on
+$\T$ and $1/p \in \Crd$ (the last condition is implicit in the book; see the notes), and $\T^{\kappa^2} = \{t \in \T^\kappa : \sigma(t) \in \T^\kappa\}$.
 
 \begin{definition}[The operator $L$, the domain $\mathbb{D}$, solutions]
 \label{def:L}
@@ -27,6 +27,7 @@ $Lx = f$ on $\T^{\kappa^2}$. (The book asks for continuity of $x^\ddelta$; see t
 $L$ is linear on $\mathbb{D}$.
 \end{theorem}
 \begin{proof}
+\leanok
 Linearity of the $\ddelta$-derivative.
 \end{proof}
 
@@ -39,6 +40,7 @@ For $f \in \Crd$, $t_0 \in \T^\kappa$ and $x_0, x_0' \in \R$ the problem $Lx = f
 $x(t_0) = x_0$, $x^\ddelta(t_0) = x_0'$ has a unique solution on $\T$.
 \end{theorem}
 \begin{proof}
+\leanok
 Write $Lx = f$ as a system for $(x, y)$, $y = p x^\ddelta$: $x^\ddelta = y/p$,
 $y^\ddelta = -q(x + \mu y/p) + f$. Uniqueness: a Gronwall estimate for the difference, with
 forward and backward induction on $\T$ (at left-scattered points the system matrix
@@ -60,6 +62,7 @@ then with $p = e_\alpha(\cdot, t_0)$, $q = bp$,
 $Lx = e_\alpha(\cdot, t_0)(x^{\ddelta\ddelta} + \alpha x^{\ddelta\sigma} + b x^\sigma)$.
 \end{theorem}
 \begin{proof}
+\leanok
 $x = x^\sigma - \mu x^\ddelta$, $1 + \mu\alpha = 1/(1 - a\mu + b\mu^2)$ and the product rule.
 \end{proof}
 
@@ -71,6 +74,7 @@ For a nontrivial solution, $\varrho = \sqrt{x^2 + (px^\ddelta)^2} > 0$, and $S =
 $C = px^\ddelta/\varrho$ satisfy (4.11), (4.12).
 \end{theorem}
 \begin{proof}
+\leanok
 Product rule applied to $x = \varrho S$ and $px^\ddelta = \varrho C$ gives (4.13), (4.14);
 combine with $S^2 + C^2 = 1$.
 \end{proof}
@@ -92,6 +96,7 @@ $W(x, y) = x^\sigma y^\ddelta - x^\ddelta y^\sigma$; $x^\sigma Ly - y^\sigma Lx 
 for solutions $\{x; y\}$ is constant; integrating gives Green's theorem.
 \end{theorem}
 \begin{proof}
+\leanok
 Product rule; constancy from a zero derivative.
 \end{proof}
 
@@ -115,6 +120,7 @@ $x(t, s) = (u(\sigma(s)) v(t) - v(\sigma(s)) u(t)) / (p(s) W(u, v)(s))$; for $q 
 $x(t, s) = \int_{\sigma(s)}^t \ddelta\tau/p(\tau)$.
 \end{theorem}
 \begin{proof}
+\leanok
 Abel's formula gives the initial derivative; uniqueness by Theorem 4.5.
 \end{proof}
 
@@ -127,6 +133,7 @@ $x(t, s) \ge 0$ for $t \ge \sigma(s)$, then $Lu \ge Lv$, equal data at $a$ give 
 $[a, \sigma^2(b)]$.
 \end{theorem}
 \begin{proof}
+\leanok
 By Theorem 4.33 the integral is $(v \int u^\sigma f - u \int v^\sigma f)/C$; product rule.
 \end{proof}
 

@@ -11,6 +11,7 @@ It builds on [`timescales-lean/TimeScales`](https://github.com/timescales-lean/T
 | File | Book | Contents |
 | --- | --- | --- |
 | `BPCh4/Basic.lean` | §4.1 | `𝔻`, `Lx = (p x^Δ)^Δ + q x^σ`, solutions, Exercise 4.1 |
+| `BPCh4/Picard.lean` | §4.1 | Auxiliary: the first order system for `(x, p x^Δ)`, Picard iteration |
 | `BPCh4/Existence.lean` | §4.1 | Theorem 4.5 (existence and uniqueness for IVPs) |
 | `BPCh4/SelfAdjointForm.lean` | §4.1 | Theorems 4.12, 4.17 |
 | `BPCh4/Prufer.lean` | §4.1 | Prüfer transformation, Theorem 4.19 |
@@ -26,7 +27,8 @@ It builds on [`timescales-lean/TimeScales`](https://github.com/timescales-lean/T
 | `BPCh4/Eigenvalue/Picone.lean` | §4.5 | Picone identities (4.101, 4.102) |
 | `BPCh4/Eigenvalue/Oscillation.lean` | §4.5 | Oscillation, comparison, Rayleigh (4.103–4.108) |
 
-**Status:** scaffold. Every statement is written in Lean; proofs are in progress (`sorry`).
+**Status:** every statement is written in Lean. §4.1 is fully proved; §4.2–4.5 proofs are in
+progress (`sorry`).
 Departures from the printed text are listed in [`FORMALIZATION_NOTES.md`](FORMALIZATION_NOTES.md).
 
 ## Build

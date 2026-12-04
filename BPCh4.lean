@@ -1,4 +1,5 @@
 import BPCh4.Basic
+import BPCh4.Picard
 import BPCh4.Existence
 import BPCh4.SelfAdjointForm
 import BPCh4.Prufer
