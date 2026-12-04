@@ -829,7 +829,9 @@ theorem picone_constrained {k : ℕ} {lam : ℝ} {ρs : Fin k → ℝ} {xs : Fin
       if i = j then 1 else 0)
     (hxsa : ∀ i, P.Ra (xs i) = 0) {c d : ℝ} (hcd : c ^ 2 + d ^ 2 ≠ 0)
     (hxsb : ∀ i, c * xs i P.b + d * T.deltaDeriv (xs i) P.b = 0)
-    (hxb : d = 0 ∨ c * P.sol lam P.b + d * T.deltaDeriv (P.sol lam) P.b = 0)
+    (hxb : d = 0 ∨ c * P.sol lam P.b + d * T.deltaDeriv (P.sol lam) P.b = 0 ∨
+      (P.sol lam P.b ≠ 0 ∧
+        0 ≤ (c * P.sol lam P.b + d * T.deltaDeriv (P.sol lam) P.b) * P.sol lam P.b * d))
     {y : ℝ → ℝ} (hy : IsInD T 1 y) (hya : P.Ra y = 0)
     (hyb : c * y P.b + d * T.deltaDeriv y P.b = 0)
     (horth : ∀ i, P.inner (fun t ↦ y (T.σ t)) (fun t ↦ xs i (T.σ t)) = 0) {βs : Fin k → ℝ}
@@ -868,10 +870,11 @@ theorem picone_constrained {k : ℕ} {lam : ℝ} {ρs : Fin k → ℝ} {xs : Fin
     rw [wronskian, hΔX _ hk]
     exact wronskian_eq_zero_of_bc P.ab_ne_zero hXA hxA
   have hd0 : P.sol lam P.b = 0 → d = 0 := fun h0 ↦ by
-    rcases hxb with hd | h
+    rcases hxb with hd | h | ⟨h, -⟩
     · exact hd
     · rw [h0, mul_zero, zero_add] at h
       exact (mul_eq_zero.1 h).resolve_right (P.deltaDeriv_b_ne_zero h0)
+    · exact absurd h0 h
   have hXb0 : d = 0 → y P.b + ∑ i, βs i * xs i P.b = 0 := fun hd ↦ by
     have hc : c ≠ 0 := fun hc ↦ hcd (by rw [hc, hd]; ring)
     rw [hd, zero_mul, add_zero] at hXB
@@ -910,11 +913,24 @@ theorem picone_constrained {k : ℕ} {lam : ℝ} {ρs : Fin k → ℝ} {xs : Fin
     · exact hw t ht hat h2 hneg
   have hpic := P.extended_picone_le hx hxs hy horth hon hker hnode
   dsimp only at hpic
-  have hb1 : (y P.b + ∑ i, βs i * xs i P.b) * (P.sol lam P.b)⁻¹ *
-      wronskian T (fun s ↦ y s + ∑ i, βs i * xs i s) (P.sol lam) P.b = 0 := by
-    rcases hxb with hd | h
+  have hb1 : 0 ≤ (y P.b + ∑ i, βs i * xs i P.b) * (P.sol lam P.b)⁻¹ *
+      wronskian T (fun s ↦ y s + ∑ i, βs i * xs i s) (P.sol lam) P.b := by
+    rcases hxb with hd | h | ⟨hx0, h⟩
     · rw [hXb0 hd, zero_mul, zero_mul]
     · rw [wronskian, hΔX _ P.b_mem, wronskian_eq_zero_of_bc hcd hXB h, mul_zero]
+    · by_cases hd : d = 0
+      · rw [hXb0 hd, zero_mul, zero_mul]
+      rw [wronskian, hΔX _ P.b_mem]
+      set X := y P.b + ∑ i, βs i * xs i P.b
+      set DX := T.deltaDeriv y P.b + ∑ i, βs i * T.deltaDeriv (xs i) P.b
+      set x := P.sol lam P.b
+      set Dx := T.deltaDeriv (P.sol lam) P.b
+      have hDX : DX = -(c * X) / d := by field_simp; linarith
+      have e : X * x⁻¹ * (X * Dx - DX * x) =
+          X ^ 2 * ((c * x + d * Dx) * x * d) / (x ^ 2 * d ^ 2) := by
+        rw [hDX]; field_simp; ring
+      rw [e]
+      positivity
   have hb2 : wronskian T (fun t ↦ ∑ i, βs i * xs i t) y P.b = 0 := by
     rw [wronskian, hΔh _ P.b_mem]
     exact wronskian_eq_zero_of_bc hcd hhB hyb
@@ -924,7 +940,7 @@ theorem picone_constrained {k : ℕ} {lam : ℝ} {ρs : Fin k → ℝ} {xs : Fin
   have ha2 : wronskian T (fun t ↦ ∑ i, βs i * xs i t) y (T.ρ P.a) = 0 := by
     rw [wronskian, hΔh _ hk]
     exact wronskian_eq_zero_of_bc P.ab_ne_zero hhA hya'
-  rw [hb1, hb2, ha1, ha2] at hpic
+  rw [hb2, ha1, ha2] at hpic
   linarith
 
 omit P in
@@ -948,7 +964,9 @@ theorem picone_bound {k : ℕ} {lam : ℝ} {ρs : Fin k → ℝ} {xs : Fin k →
       if i = j then 1 else 0)
     (hxsa : ∀ i, P.Ra (xs i) = 0) {c d : ℝ} (hcd : c ^ 2 + d ^ 2 ≠ 0)
     (hxsb : ∀ i, c * xs i P.b + d * T.deltaDeriv (xs i) P.b = 0)
-    (hxb : d = 0 ∨ c * P.sol lam P.b + d * T.deltaDeriv (P.sol lam) P.b = 0)
+    (hxb : d = 0 ∨ c * P.sol lam P.b + d * T.deltaDeriv (P.sol lam) P.b = 0 ∨
+      (P.sol lam P.b ≠ 0 ∧
+        0 ≤ (c * P.sol lam P.b + d * T.deltaDeriv (P.sol lam) P.b) * P.sol lam P.b * d))
     (hlt : ∀ i, ρs i < lam) (hn : (P.genZeros (P.sol lam)).encard = k)
     {y : ℝ → ℝ} (hy : IsInD T 1 y) (hya : P.Ra y = 0)
     (hyb : c * y P.b + d * T.deltaDeriv y P.b = 0)
@@ -1255,7 +1273,7 @@ theorem rayleigh_principle {k : ℕ} {ls : Fin (k + 1) → ℝ} {xs : Fin (k + 1
         P.eigCount_of_isKth (hls _), Fin.val_last]
     refine P.le_rayleigh hy hy0 (P.picone_bound (c := P.γ) (d := P.δ)
       (fun i ↦ (hxs i.castSucc).1) hon (fun i ↦ (hxs i.castSucc).2.1) P.cd_ne_zero
-      (fun i ↦ (hxs i.castSucc).2.2.1) (Or.inr ((P.isEigenvalue_iff lam).1 (hls _).1)) hlt hn
+      (fun i ↦ (hxs i.castSucc).2.2.1) (Or.inr (Or.inl ((P.isEigenvalue_iff lam).1 (hls _).1))) hlt hn
       hy hya hyb horth)
 
 end SLProblem
