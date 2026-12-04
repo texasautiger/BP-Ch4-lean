@@ -18,7 +18,6 @@ import BPCh4.Eigenvalue.Picone
 
 * `BPCh4.SLProblem.zeroCount_eq` (Theorem 4.103).
 * `BPCh4.SLProblem.dirichlet_le_rayleigh` (Theorem 4.104).
-* `BPCh4.SLProblem.encard_eigenvalues` (Theorem 4.105).
 * `BPCh4.SLProblem.finite_eigenvalues_le`, `BPCh4.SLProblem.oscillation` (Theorem 4.106).
 * `BPCh4.SLProblem.comparison` (Theorem 4.107).
 * `BPCh4.SLProblem.rayleigh_principle` (Theorem 4.108).
@@ -1191,49 +1190,6 @@ theorem dirichlet_le_rayleigh {k : ℕ} {ls : Fin k → ℝ} {xs : Fin k → ℝ
     exact ⟨fun ⟨he, hel⟩ ↦ ⟨⟨he, hel.le.trans hlr⟩, hel⟩, fun ⟨⟨he, _⟩, hel⟩ ↦ ⟨he, hel⟩⟩
   exact ⟨l, ⟨hlE, hcl⟩, main l hcl⟩
 
-/-- **Theorem 4.105.** The number of eigenvalues of (4.51) is
-`|[a, b]| - def(β - αμ(ρ(a))) - def δ`. -/
-theorem encard_eigenvalues :
-    {lam | P.IsEigenvalue lam}.encard =
-      {t | t ∈ T ∧ P.a ≤ t ∧ t ≤ P.b}.encard - defect (P.β - P.α * T.μ (T.ρ P.a)) -
-        defect P.δ := by
-  sorry
-
-/-- **Theorem 4.106** (oscillation theorem). An eigenfunction for `λ_{k+1}` has exactly `k`
-generalized zeros in the open interval `(a, b)`. -/
-theorem oscillation {k : ℕ} {lam : ℝ} (hk : P.IsKthEigenvalue k lam) {x : ℝ → ℝ}
-    (hx : P.IsEigenfunction lam x) : (P.genZeros x).encard = k := by
-  obtain ⟨c, hc, hxc⟩ := hx.eq_smul
-  rw [P.genZeros_eq_of_eq_mul hc hxc, ← zeroCount, zeroCount_eq, ← hk.2]
-  exact (P.eigCount_eq_of_isEigenvalue hk.1).symm
-
-/-- **Theorem 4.107** (comparison theorem). `λ_k ≤ λ*_k < λ_{k+1}`. -/
-theorem comparison {k : ℕ} {l l' : ℝ} (hl : P.IsKthEigenvalue k l)
-    (hl' : P.dirichlet.IsKthEigenvalue k l') :
-    l ≤ l' ∧ ∀ l'', P.IsKthEigenvalue (k + 1) l'' → l' < l'' := by
-  have hE : P.sol l' P.b = 0 := (P.dirichlet_isEigenvalue_iff l').1 hl'.1
-  have hl2 : P.eigCount l = k := hl.2
-  have hl'2 : P.dirichlet.eigCount l' = k := hl'.2
-  constructor
-  · by_contra hlt
-    push Not at hlt
-    by_cases hδ : P.δ = 0
-    · have hF : P.IsEigenvalue l' := (P.dirichlet_isEigenvalue_iff_of_delta hδ l').1 hl'.1
-      have h1 := P.eigCount_add_one_le hF hlt
-      rw [P.eigCount_eq_of_isEigenvalue hF, hl'2, hl2] at h1
-      exact le_of_add_one_le_nat h1 le_rfl
-    · have h1 := P.eigCount_mono hlt.le
-      rw [P.eigCount_eq_of_dirichlet hδ hE, hl'2, hl2] at h1
-      exact le_of_add_one_le_nat h1 le_rfl
-  · intro l'' hl''
-    by_contra hle
-    push Not at hle
-    have h1 := P.dirichlet.eigCount_mono hle
-    have h2 : P.eigCount l'' = (k + 1 : ℕ) := hl''.2
-    rw [← P.eigCount_eq_of_isEigenvalue hl''.1, h2, hl'2] at h1
-    norm_cast at h1
-    omega
-
 /-- **Theorem 4.108** (Rayleigh's principle). Let `λ₁ < ⋯ < λ_{k+1}` be the first `k + 1`
 eigenvalues of (4.51) with eigenfunctions `x_ν`, `‖x_ν^σ‖ = 1`. Then
 `λ_{k+1} = min {R(y) : R_a(y) = R_b(y) = 0, ⟨y^σ, x_ν^σ⟩ = 0 for ν ≤ k}`. -/
@@ -1273,8 +1229,8 @@ theorem rayleigh_principle {k : ℕ} {ls : Fin (k + 1) → ℝ} {xs : Fin (k + 1
         P.eigCount_of_isKth (hls _), Fin.val_last]
     refine P.le_rayleigh hy hy0 (P.picone_bound (c := P.γ) (d := P.δ)
       (fun i ↦ (hxs i.castSucc).1) hon (fun i ↦ (hxs i.castSucc).2.1) P.cd_ne_zero
-      (fun i ↦ (hxs i.castSucc).2.2.1) (Or.inr (Or.inl ((P.isEigenvalue_iff lam).1 (hls _).1))) hlt hn
-      hy hya hyb horth)
+      (fun i ↦ (hxs i.castSucc).2.2.1) (Or.inr (Or.inl ((P.isEigenvalue_iff lam).1 (hls _).1)))
+      hlt hn hy hya hyb horth)
 
 end SLProblem
 

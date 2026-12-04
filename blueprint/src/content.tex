@@ -372,12 +372,21 @@ invertible matrix $Z^*$ (its kernel is trivial by the identity with $y = 0$).
 
 \begin{theorem}[Theorem 4.105]
 \label{thm:4_105}
-\lean{BPCh4.SLProblem.defect, BPCh4.SLProblem.encard_eigenvalues}
+\lean{BPCh4.SLProblem.defect, BPCh4.SLProblem.encard_dirichlet,
+  BPCh4.SLProblem.encard_robin, BPCh4.SLProblem.encard_robin_top,
+  BPCh4.SLProblem.encard_eigenvalues}
+\leanok
 \uses{thm:4_106}
 The number of eigenvalues of (4.51) is $|[a, b]| - \operatorname{def}(\beta - \alpha
 \mu(\rho(a))) - \operatorname{def} \delta$.
 \end{theorem}
 \begin{proof}
-Theorem 4.104 with admissible $y$ orthogonal to the first $k$ eigenfunctions when $[a, b]$ is
-infinite; a polynomial recursion in $\lambda$ when $[a, b]$ is finite.
+\leanok
+For (4.52): the upper bound $|E| \le |[a, b]| - 1 - \operatorname{def}(\beta - \alpha
+\mu(\rho(a)))$ counts the generalized zeros of the eigenfunctions (Theorem 4.103). For the lower
+bound, Theorem 4.104 is applied to test functions $y = c_0 x(\cdot, 0) + \sum_p c_p Y_p$, where
+$L(Y_p)$ is a Lagrange basis polynomial at points $p \in [\rho(a), b)$ and $Y_p$ has zero initial
+values at $\rho(a)$; $y^\sigma = 0$ forces all $c_p = 0$. For $\delta \neq 0$, the interlacing gives
+$|F| = |E| + j(\lambda)$ above all eigenvalues, and $j(\lambda) = 0$ would bound every large
+$\lambda$ by a Rayleigh quotient (generalized Picone bound).
 \end{proof}

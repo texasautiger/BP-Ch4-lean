@@ -25,10 +25,10 @@ It builds on [`timescales-lean/TimeScales`](https://github.com/timescales-lean/T
 | `BPCh4/Periodic.lean` | §4.4 | Periodic BVPs (4.87–4.89) |
 | `BPCh4/Eigenvalue/Basic.lean` | §4.5 | Sturm–Liouville problems (4.92–4.100) |
 | `BPCh4/Eigenvalue/Picone.lean` | §4.5 | Picone identities (4.101, 4.102) |
-| `BPCh4/Eigenvalue/Oscillation.lean` | §4.5 | Oscillation, comparison, Rayleigh (4.103–4.108) |
+| `BPCh4/Eigenvalue/Oscillation.lean` | §4.5 | Oscillation, comparison, Rayleigh (4.103, 4.104, 4.106–4.108) |
+| `BPCh4/Eigenvalue/Count.lean` | §4.5 | The number of eigenvalues (4.105) |
 
-**Status:** every statement is written in Lean, and everything except Theorem 4.105 (the number
-of eigenvalues) is proved. Theorem 4.105 is still `sorry`.
+**Status:** every statement is written in Lean and proved; there is no `sorry`.
 Departures from the printed text are listed in [`FORMALIZATION_NOTES.md`](FORMALIZATION_NOTES.md).
 
 ## Build

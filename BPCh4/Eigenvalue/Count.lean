@@ -12,20 +12,30 @@ import Mathlib.Topology.Algebra.Polynomial
 
 ## Main statements
 
+* `BPCh4.SLProblem.encard_dirichlet`: `|E| + 1 + d = N` for (4.52).
+* `BPCh4.SLProblem.encard_robin`, `BPCh4.SLProblem.encard_robin_top`: `|F| = |E| + 1` for
+  `δ ≠ 0`.
 * `BPCh4.SLProblem.encard_eigenvalues` (Theorem 4.105).
 
 ## Implementation notes
 
 Write `N = |[a, b]|`, `d = def(β - αμ(ρ(a)))`, and `E`, `F` for the sets of eigenvalues of
-(4.52) and (4.51).
+(4.52) and (4.51). The book states Theorem 4.105 without proof.
 
-* Upper bound. If `N < ∞`, an eigenfunction of (4.52) for `λ*_{k+1}` has `k` generalized zeros
-  in `(a, b)` (Theorem 4.103) at points of `(a, b)` other than `σ(a)` when `d = 1`, so
-  `|E| ≤ N - 1 - d`. The interlacing gives `|F| ≤ |E| + 1` for `δ ≠ 0`.
-* Lower bound. Theorem 4.104 is applied to test functions `y = c₀ y₀ + ∑ c_j y_j`, where
-  `y₀` solves `y^ΔΔ = 0` with the initial values of (4.51) at `ρ(a)` and `y_j` solves
-  `y^ΔΔ = f_j` with zero initial values, for tent functions `f_j`. The book gives no details
-  here.
+* Upper bound (`dirichlet_bound`). If `N < ∞`, an eigenfunction of (4.52) for `λ*_{k+1}` has
+  `k` generalized zeros in `(a, b)` (Theorem 4.103), none of them at `σ(a)` when `d = 1`, so
+  `|E| ≤ N - 1 - d`.
+* Lower bound (`card_le_dirichlet`). Theorem 4.104 is applied to combinations of the test
+  functions `y₀ = x(·, 0)` (only when `d = 0`) and `Y_p`, `p ∈ s`, where `L(Y_p) = ℓ_p` is the
+  Lagrange basis polynomial of a finite set `s` of points of `[ρ(a), b)` with `σ(p) < b` or
+  `σ(p) = p`, and `Y_p` has zero initial values at `ρ(a)`. If `y^σ = 0` on `[ρ(a), b)`, then
+  `y(σ(ρ(a))) = c₀(β - αμ(ρ(a)))` forces `c₀ = 0`, so `y = 0` on `[ρ(a), b]` and
+  `0 = L(y)(p) = c_p` (`exists_test`).
+* `δ ≠ 0` (`encard_robin`). By the interlacing `n(λ) = n*(λ) + j(λ)`, above all eigenvalues
+  `|F| = |E| + j(λ)`. If `j(λ) = 0` there, the generalized `picone_bound` (with
+  `x(b)A(λ)δ ≥ 0`) gives `λ ≤ R(y)` for every large `λ` and a test function `y` with
+  `R_a(y) = R_b(y) = 0` orthogonal to the eigenfunctions, which is impossible. Here `p = ρ(b)`
+  is allowed, since `R_b(y) = 0` and `y(b) = 0` give `y^Δ(b) = 0`.
 -/
 
 open Set Filter Topology
@@ -560,7 +570,8 @@ theorem Iab_le_Q_of_finite (hfin : P.Iab.Finite) : P.Iab.encard ≤ P.Q.encard +
     have hsub : (P.Iab \ {P.b, T.ρ P.b}) ∪ {T.ρ P.a} ⊆ P.Q :=
       union_subset P.Iab_diff_subset_Q (singleton_subset_iff.2 hρQ)
     have := encard_le_encard hsub
-    rwa [encard_union_eq (disjoint_singleton_right.2 fun (h : T.ρ P.a ∈ P.Iab \ {P.b, T.ρ P.b}) ↦ hρ h.1),
+    rwa [encard_union_eq (disjoint_singleton_right.2
+      fun (h : T.ρ P.a ∈ P.Iab \ {P.b, T.ρ P.b}) ↦ hρ h.1),
       encard_singleton] at this
   have h4 := (encard_le_encard h1).trans (encard_union_le _ _)
   calc P.Iab.encard ≤ (P.Iab \ {P.b, T.ρ P.b}).encard + 1 + 1 := by
@@ -643,6 +654,226 @@ theorem encard_dirichlet :
       norm_cast at h'
       omega
     rw [hE, hinf, top_add, top_add]
+
+/-! ### The number of eigenvalues of (4.51) -/
+
+theorem eigCount_le_encard (lam : ℝ) : P.eigCount lam ≤ {ν | P.IsEigenvalue ν}.encard :=
+  encard_le_encard fun _ h ↦ h.1
+
+/-- If every count `eigCount λ` is at most `m`, there are at most `m` eigenvalues. -/
+theorem encard_le_of_eigCount_le {m : ℕ∞} (h : ∀ lam, P.eigCount lam ≤ m) :
+    {ν | P.IsEigenvalue ν}.encard ≤ m := by
+  by_contra hlt
+  push Not at hlt
+  obtain ⟨k, rfl⟩ := ENat.ne_top_iff_exists.1 (ne_top_of_lt hlt)
+  obtain ⟨S, hSF, hS⟩ := exists_subset_encard_eq (Order.add_one_le_of_lt hlt)
+  have hSfin : S.Finite := finite_of_encard_eq_coe (k := k + 1) (by rw [hS]; rfl)
+  obtain ⟨M, hM⟩ := hSfin.bddAbove
+  have := (encard_le_encard (s := S) (t := {ν | P.IsEigenvalue ν ∧ ν < M + 1})
+    fun ν hν ↦ ⟨hSF hν, (hM hν).trans_lt (by linarith)⟩).trans (h (M + 1))
+  rw [hS] at this
+  norm_cast at this
+  omega
+
+theorem jump_eq_zero_or_one (lam : ℝ) : P.jump lam = 0 ∨ P.jump lam = 1 := by
+  unfold jump; split_ifs <;> simp
+
+/-- The points of `[ρ(a), b)`. -/
+def QR : Set ℝ := {t | t ∈ T ∧ T.ρ P.a ≤ t ∧ t < P.b}
+
+theorem Iab_le_QR_of_finite (hfin : P.Iab.Finite) : P.Iab.encard ≤ P.QR.encard := by
+  have hars := P.isRightScattered_of_finite hfin P.a_mem le_rfl P.a_lt_b
+  have hls := P.scattered_a hars
+  have hρ : T.ρ P.a ∉ P.Iab := fun h ↦ absurd h.2.1 (not_le.2 hls.rho_lt)
+  have h1 : P.Iab ⊆ (P.Iab \ {P.b}) ∪ {P.b} := fun t ht ↦ by
+    by_cases h : t = P.b
+    · exact Or.inr h
+    · exact Or.inl ⟨ht, h⟩
+  have hsub : (P.Iab \ {P.b}) ∪ {T.ρ P.a} ⊆ P.QR := by
+    refine union_subset ?_ (singleton_subset_iff.2 ⟨P.rho_a_mem, le_rfl, P.rho_a_lt_b⟩)
+    rintro t ⟨⟨ht, hat, htb⟩, hne⟩
+    exact ⟨ht, P.rho_a_le_a.trans hat, lt_of_le_of_ne htb hne⟩
+  have h2 := encard_le_encard hsub
+  rw [encard_union_eq (disjoint_singleton_right.2 fun (h : T.ρ P.a ∈ P.Iab \ {P.b}) ↦ hρ h.1),
+    encard_singleton] at h2
+  calc P.Iab.encard ≤ (P.Iab \ {P.b}).encard + ({P.b} : Set ℝ).encard :=
+        (encard_le_encard h1).trans (encard_union_le _ _)
+    _ ≤ P.QR.encard := by rw [encard_singleton]; exact h2
+
+/-- Theorem 4.104 for (4.51): with `δ ≠ 0`, an admissible `y` orthogonal to the eigenfunctions
+of the `k` eigenvalues of (4.51) below `λ` bounds `λ` if `j(λ) = 0` and `n(λ) = k`. -/
+theorem le_rayleigh_of_jump {k : ℕ} {ls : Fin k → ℝ} {xs : Fin k → ℝ → ℝ} (hδ : P.δ ≠ 0)
+    (hinj : Function.Injective ls) (hxs : ∀ i, P.IsEigenfunction (ls i) (xs i))
+    (hnorm : ∀ i, P.norm (fun t ↦ xs i (T.σ t)) = 1) {y : ℝ → ℝ} (hy : IsInD T 1 y)
+    (hya : P.Ra y = 0) (hyb : P.γ * y P.b + P.δ * T.deltaDeriv y P.b = 0)
+    (hy0 : P.norm (fun t ↦ y (T.σ t)) ≠ 0)
+    (horth : ∀ i, P.inner (fun t ↦ y (T.σ t)) (fun t ↦ xs i (T.σ t)) = 0) {lam : ℝ}
+    (hlt : ∀ i, ls i < lam) (hj : P.jump lam = 0) (hn : P.dirichlet.eigCount lam = k) :
+    lam ≤ P.rayleigh y := by
+  classical
+  have hon := P.orthonormal_eigen hinj hxs hnorm
+  have hxb : P.sol lam P.b ≠ 0 ∧ 0 ≤ P.charFun lam * P.sol lam P.b := by
+    unfold jump at hj
+    split_ifs at hj with h
+    · simp at hj
+    · push Not at h
+      exact ⟨h.1, h.2⟩
+  have hδp : 0 < P.δ := P.norm_b.1 hδ
+  exact P.le_rayleigh hy hy0 (P.picone_bound (lam := lam) (c := P.γ) (d := P.δ)
+    (fun i ↦ (hxs i).1) hon
+    (fun i ↦ (hxs i).2.1) P.cd_ne_zero (fun i ↦ (hxs i).2.2.1)
+    (Or.inr (Or.inr ⟨hxb.1, mul_nonneg hxb.2 hδp.le⟩)) hlt ((P.zeroCount_eq lam).trans hn) hy
+    hya hyb horth)
+
+/-- With `δ ≠ 0` and `N < ∞`, (4.51) has one more eigenvalue than (4.52). -/
+theorem encard_robin (hδ : P.δ ≠ 0) (hfin : P.Iab.Finite) :
+    {ν | P.IsEigenvalue ν}.encard = {ν | P.dirichlet.IsEigenvalue ν}.encard + 1 := by
+  classical
+  set F := {ν | P.IsEigenvalue ν} with hF_def
+  set E := {ν | P.dirichlet.IsEigenvalue ν} with hE_def
+  have hEN := P.encard_dirichlet
+  have hNfin := hfin.encard_lt_top.ne
+  have hEfin : E.encard ≠ ⊤ := fun h ↦ by
+    rw [h, top_add, top_add] at hEN
+    exact hNfin hEN.symm
+  obtain ⟨e, he⟩ := ENat.ne_top_iff_exists.1 hEfin
+  have hFle : F.encard ≤ e + 1 := P.encard_le_of_eigCount_le fun lam ↦ by
+    rw [P.eigCount_eq_add_jump hδ]
+    refine add_le_add (he ▸ P.dirichlet.eigCount_le_encard lam) ?_
+    rcases P.jump_eq_zero_or_one lam with h | h <;> rw [h]
+    exact zero_le_one
+  obtain ⟨f, hf⟩ := ENat.ne_top_iff_exists.1
+    (ne_top_of_le_ne_top (by exact_mod_cast ENat.natCast_ne_top (e + 1)) hFle)
+  have hFfin : F.Finite := finite_of_encard_eq_coe hf.symm
+  have hEfin' : E.Finite := finite_of_encard_eq_coe he.symm
+  obtain ⟨M, hM⟩ := (hFfin.union hEfin').bddAbove
+  have hcount : ∀ lam, M < lam → P.eigCount lam = f ∧ P.dirichlet.eigCount lam = e := by
+    intro lam hlam
+    constructor
+    · rw [hf, eigCount]
+      congr 1
+      ext ν
+      exact ⟨fun h ↦ h.1, fun h ↦ ⟨h, (hM (Or.inl h)).trans_lt hlam⟩⟩
+    · rw [he, eigCount]
+      congr 1
+      ext ν
+      exact ⟨fun h ↦ h.1, fun h ↦ ⟨h, (hM (Or.inr h)).trans_lt hlam⟩⟩
+  have hj : ∀ lam, M < lam → (f : ℕ∞) = e + P.jump lam := fun lam h ↦ by
+    rw [← (hcount lam h).1, ← (hcount lam h).2, P.eigCount_eq_add_jump hδ]
+  rcases P.jump_eq_zero_or_one (M + 1) with hj0 | hj1
+  swap
+  · rw [← hf, ← he, hj _ (lt_add_one M), hj1]
+  exfalso
+  have hfe : f = e := by
+    have := hj _ (lt_add_one M)
+    rw [hj0, add_zero] at this
+    exact_mod_cast this
+  subst hfe
+  have hj0' : ∀ lam, M < lam → P.jump lam = 0 := fun lam h ↦ by
+    have := hj lam h
+    rcases P.jump_eq_zero_or_one lam with h' | h'
+    · exact h'
+    · rw [h'] at this
+      norm_cast at this
+      omega
+  -- the first `f` eigenvalues of (4.51)
+  choose ls hls using fun i : Fin f ↦ exists_encard_lt_eq hFfin (k := i)
+    (by rw [← hf]; exact_mod_cast i.2)
+  have hkth : ∀ i : Fin f, P.IsKthEigenvalue i (ls i) := fun i ↦ ⟨(hls i).1, (hls i).2⟩
+  have hinj : Function.Injective ls := fun i j h ↦ by
+    have h1 := P.eigCount_of_isKth (hkth i)
+    rw [h, P.eigCount_of_isKth (hkth j)] at h1
+    exact Fin.ext (by exact_mod_cast h1.symm)
+  choose xs hxs hnorm using fun i ↦ P.exists_normalized (hls i).1
+  -- the test functions
+  obtain ⟨n, hn⟩ := ENat.ne_top_iff_exists.1 hNfin
+  have hQR := P.Iab_le_QR_of_finite hfin
+  rw [← hn] at hQR
+  obtain ⟨s, hs, hsn⟩ := exists_finset_of_le hQR
+  have hsQ : ∀ p ∈ s, p ∈ T ∧ T.ρ P.a ≤ p ∧ p < P.b := hs
+  have hxsc : ∀ j, ContinuousOn (xs j) (T : Set ℝ) := fun j ↦ (hxs j).1.1.continuousOn
+  obtain ⟨y, hy, hya, hyb, hy0, horth⟩ : ∃ y, IsInD T 1 y ∧ P.Ra y = 0 ∧
+      P.γ * y P.b + P.δ * T.deltaDeriv y P.b = 0 ∧ P.norm (fun t ↦ y (T.σ t)) ≠ 0 ∧
+      ∀ j, P.inner (fun t ↦ y (T.σ t)) (fun t ↦ xs j (T.σ t)) = 0 := by
+    rw [← hn] at hEN
+    by_cases hd : P.β - P.α * T.μ (T.ρ P.a) = 0
+    · rw [show defect (P.β - P.α * T.μ (T.ρ P.a)) = 1 by simp [defect, hd], ← he] at hEN
+      norm_cast at hEN
+      exact P.exists_test (fun i : s ↦ P.testY s i) (fun i ↦ (P.testY_spec s i).1.1)
+        (fun i ↦ P.Ra_testY s i) P.γ P.δ
+        (fun c hbc h ↦ P.testY_ind s hsQ c (Or.inr ⟨hδ, hbc⟩) h) xs hxsc
+        (by rw [Fintype.card_coe]; omega)
+    · rw [show defect (P.β - P.α * T.μ (T.ρ P.a)) = 0 by simp [defect, hd], ← he] at hEN
+      norm_cast at hEN
+      exact P.exists_test (P.gen s) (P.gen_isInD s) (P.Ra_gen s) P.γ P.δ
+        (fun c hbc h ↦ P.gen_ind hd s hsQ c (Or.inr ⟨hδ, hbc⟩) h) xs hxsc
+        (by rw [Fintype.card_option, Fintype.card_coe]; omega)
+  set lam := max M (P.rayleigh y) + 1
+  have hMl : M < lam := by have := le_max_left M (P.rayleigh y); linarith
+  have := P.le_rayleigh_of_jump hδ hinj hxs hnorm hy hya hyb hy0 horth
+    (fun i ↦ (hM (Or.inl (hls i).1)).trans_lt hMl) (hj0' lam hMl) (hcount lam hMl).2
+  have := le_max_right M (P.rayleigh y)
+  linarith
+
+theorem encard_robin_top (hδ : P.δ ≠ 0) (hinf : ¬P.Iab.Finite) :
+    {ν | P.IsEigenvalue ν}.encard = ⊤ := by
+  have hE : {ν | P.dirichlet.IsEigenvalue ν}.encard = ⊤ := by
+    have := P.encard_dirichlet
+    rw [encard_eq_top_iff.2 hinf, ENat.add_eq_top, ENat.add_eq_top] at this
+    rcases this with (h | h) | h
+    · exact h
+    · exact absurd h ENat.one_ne_top
+    · exact absurd h (by unfold defect; split_ifs <;> simp)
+  by_contra h
+  obtain ⟨f, hf⟩ := ENat.ne_top_iff_exists.1 h
+  have : {ν | P.dirichlet.IsEigenvalue ν}.encard ≤ f :=
+    P.dirichlet.encard_le_of_eigCount_le fun lam ↦
+      calc P.dirichlet.eigCount lam ≤ P.eigCount lam := by
+            rw [P.eigCount_eq_add_jump hδ]; exact le_self_add
+        _ ≤ _ := P.eigCount_le_encard lam
+        _ = f := hf.symm
+  rw [hE] at this
+  exact absurd this (by simp)
+
+/-- **Theorem 4.105.** The number of eigenvalues of (4.51) is
+`|[a, b]| - def(β - αμ(ρ(a))) - def δ`. -/
+theorem encard_eigenvalues :
+    {lam | P.IsEigenvalue lam}.encard =
+      {t | t ∈ T ∧ P.a ≤ t ∧ t ≤ P.b}.encard - defect (P.β - P.α * T.μ (T.ρ P.a)) -
+        defect P.δ := by
+  change _ = P.Iab.encard - _ - _
+  rw [← P.encard_dirichlet]
+  obtain ⟨dd, hdd⟩ : ∃ dd : ℕ, defect (P.β - P.α * T.μ (T.ρ P.a)) = dd := by
+    unfold defect; split_ifs
+    · exact ⟨1, by simp⟩
+    · exact ⟨0, by simp⟩
+  rw [hdd]
+  by_cases hδ : P.δ = 0
+  · have hF : {lam | P.IsEigenvalue lam} = {ν | P.dirichlet.IsEigenvalue ν} := by
+      ext ν; exact (P.dirichlet_isEigenvalue_iff_of_delta hδ ν).symm
+    rw [hF, show defect P.δ = 1 by simp [defect, hδ]]
+    rcases eq_or_ne {ν | P.dirichlet.IsEigenvalue ν}.encard ⊤ with h | h
+    · rw [h]; simp
+    · obtain ⟨e, he⟩ := ENat.ne_top_iff_exists.1 h
+      rw [← he]
+      norm_cast
+      omega
+  · rw [show defect P.δ = 0 by simp [defect, hδ], tsub_zero]
+    by_cases hfin : P.Iab.Finite
+    · rw [P.encard_robin hδ hfin]
+      rcases eq_or_ne {ν | P.dirichlet.IsEigenvalue ν}.encard ⊤ with h | h
+      · rw [h]; simp
+      · obtain ⟨e, he⟩ := ENat.ne_top_iff_exists.1 h
+        rw [← he]
+        norm_cast
+        omega
+    · rw [P.encard_robin_top hδ hfin]
+      have hE := P.encard_dirichlet
+      rw [encard_eq_top_iff.2 hfin, hdd, ENat.add_eq_top, ENat.add_eq_top] at hE
+      rcases hE with (h | h) | h
+      · rw [h]; simp
+      · exact absurd h ENat.one_ne_top
+      · exact absurd h (ENat.natCast_ne_top dd)
 
 end SLProblem
 
